@@ -137,17 +137,17 @@ export default function App() {
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight text-zinc-100">
-              HireX · Job Application Tracker
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-6 md:py-4">
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-semibold tracking-tight text-zinc-100 md:text-lg">
+              HireX · Job Tracker
             </h1>
-            <p className="text-xs text-zinc-400">
+            <p className="hidden text-xs text-zinc-400 sm:block">
               Sivek K Raveendran · Version A (Enterprise/AI) & Version B (Consumer/EdTech)
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <input
               ref={fileInputRef}
               type="file"
@@ -158,23 +158,25 @@ export default function App() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white md:px-3"
+              title="Import Notion CSV"
             >
               <Upload className="h-3.5 w-3.5" />
-              Import Notion CSV
+              <span className="hidden sm:inline">Import Notion CSV</span>
             </button>
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white md:px-3"
+              title="Export CSV"
             >
               <Download className="h-3.5 w-3.5" />
-              Export CSV
+              <span className="hidden sm:inline">Export CSV</span>
             </button>
             <button
               type="button"
               onClick={() => setApplications(INITIAL_APPLICATIONS)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+              className="hidden items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 sm:inline-flex"
               title="Reset to default starter pipeline"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -182,16 +184,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsCreating(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
             >
               <Plus className="h-3.5 w-3.5" />
-              New Application
+              <span className="hidden sm:inline">New Application</span>
+              <span className="sm:hidden">Add</span>
             </button>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="mx-auto flex max-w-7xl gap-1 px-6">
+        {/* Desktop Navigation Tabs */}
+        <div className="mx-auto hidden max-w-7xl gap-1 px-6 md:flex">
           <button
             type="button"
             onClick={() => setTab("dashboard")}
@@ -243,7 +246,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-6">
+      <main className="mx-auto max-w-7xl px-4 py-5 pb-24 md:px-6 md:py-6 md:pb-8">
         {tab === "dashboard" && (
           <DashboardView
             applications={applications}
@@ -284,6 +287,53 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      >
+        <button
+          type="button"
+          onClick={() => setTab("dashboard")}
+          className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
+            tab === "dashboard" ? "text-indigo-400" : "text-zinc-400"
+          }`}
+        >
+          <LayoutDashboard className="h-4 w-4" />
+          Dashboard
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("table")}
+          className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
+            tab === "table" ? "text-indigo-400" : "text-zinc-400"
+          }`}
+        >
+          <Table2 className="h-4 w-4" />
+          Apps ({applications.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("board")}
+          className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
+            tab === "board" ? "text-indigo-400" : "text-zinc-400"
+          }`}
+        >
+          <Kanban className="h-4 w-4" />
+          Board
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("watchlist")}
+          className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
+            tab === "watchlist" ? "text-indigo-400" : "text-zinc-400"
+          }`}
+        >
+          <Building2 className="h-4 w-4" />
+          Targets
+        </button>
+      </nav>
 
       {(isCreating || editing) && (
         <ApplicationModal

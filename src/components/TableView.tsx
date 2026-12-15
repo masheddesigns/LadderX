@@ -104,8 +104,75 @@ export function TableView({
         </select>
       </div>
 
-      {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/50">
+      {/* Mobile Card List */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((app) => (
+          <div
+            key={app.id}
+            onClick={() => onSelect(app)}
+            className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-2.5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate font-medium text-zinc-100">
+                    {app.company}
+                  </span>
+                  {app.fitScore && (
+                    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
+                      {app.fitScore}/5
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-xs text-zinc-400">{app.position}</p>
+              </div>
+              <TierBadge tier={app.tier} />
+            </div>
+
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 pt-1"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2">
+                <select
+                  value={app.status}
+                  onChange={(e) =>
+                    onUpdate(app.id, {
+                      status: e.target.value as ApplicationStatus,
+                    })
+                  }
+                  className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-200 focus:border-indigo-500 focus:outline-none"
+                >
+                  {STATUS_ORDER.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                <ResumeBadge version={app.resumeVersion} />
+              </div>
+
+              <a
+                href={CASE_STUDY_URLS[app.caseStudy]}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs text-indigo-300"
+              >
+                {app.caseStudy}
+                <ArrowUpRight className="h-3 w-3" />
+              </a>
+            </div>
+          </div>
+        ))}
+        {filtered.length === 0 && (
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-10 text-center text-sm text-zinc-500">
+            No applications match your filters.
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/50 md:block">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-zinc-800 text-xs font-medium text-zinc-400">
