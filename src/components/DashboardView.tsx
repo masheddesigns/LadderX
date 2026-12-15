@@ -1,0 +1,395 @@
+import {
+  AlertCircle,
+  ArrowUpRight,
+  Briefcase,
+  CheckCircle2,
+  Clock,
+  Target,
+  TrendingUp,
+} from "lucide-react";
+import {
+  ACTIVE_STATUSES,
+  CASE_STUDY_URLS,
+  INTERVIEW_STATUSES,
+  STATUS_ORDER,
+  type ApplicationSource,
+  type JobApplication,
+  type ResumeVersion,
+} from "../types";
+import { ResumeBadge, StatusBadge } from "./StatusBadge";
+
+interface DashboardViewProps {
+  applications: JobApplication[];
+  onSelect: (app: JobApplication) => void;
+  onQuickStatus: (id: string, status: JobApplication["status"]) => void;
+}
+
+function getTodayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function daysBetween(dateStr: string): number {
+  if (!dateStr) return 0;
+  const diff = Date.now() - new Date(dateStr).getTime();
+  return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
+}
+
+export function DashboardView({
+  applications,
+  onSelect,
+  onQuickStatus,
+}: DashboardViewProps) {
+  const today = getTodayIso();
+
+  const totalApplied = applications.filter(
+    (a) => a.status !== "To Apply"
+  ).length;
+  const activePipeline = applications.filter((a) =>
+    ACTIVE_STATUSES.includes(a.status)
+  );
+  const interviews = applications.filter((a) =>
+    INTERVIEW_STATUSES.includes(a.status)
+  );
+  const interviewRate =
+    totalApplied > 0 ? Math.round((interviews.length / totalApplied) * 100) : 0;
+
+  const followUpsDue = applications.filter(
+    (a) =>
+      (a.status === "Applied" ||
+        a.status === "Outreach Sent" ||
+        a.status === "To Apply") &&
+      a.followUpDate &&
+      a.followUpDate <= today
+  );
+
+  const tier1Active = applications.filter(
+    (a) => a.tier === "Tier 1" && ACTIVE_STATUSES.includes(a.status)
+  );
+
+  const resumeStats = (["Version A", "Version B"] as ResumeVersion[]).map(
+    (ver) => {
+      const list = applications.filter((a) => a.resumeVersion === ver);
+      const sent = list.filter((a) => a.status !== "To Apply").length;
+      const hits = list.filter((a) =>
+        INTERVIEW_STATUSES.includes(a.status)
+      ).length;
+      return {
+        version: ver,
+        label:
+          ver === "Version A"
+            ? "Version A · Enterprise & AI"
+            : "Version B · Consumer & EdTech",
+        total: list.length,
+        sent,
+        hits,
+        rate: sent > 0 ? Math.round((hits / sent) * 100) : 0,
+      };
+    }
+  );
+
+  const sources: ApplicationSource[] = [
+    "LinkedIn",
+    "Company Site",
+    "Referral",
+    "Naukri",
+    "Wellfound",
+  ];
+  const sourceStats = sources
+    .map((src) => {
+      const list = applications.filter((a) => a.source === src);
+      const hits = list.filter((a) =>
+        INTERVIEW_STATUSES.includes(a.status)
+      ).length;
+      return { source: src, total: list.length, hits };
+    })
+    .filter((s) => s.total > 0);
+
+  const maxStageCount = Math.max(
+    1,
+    ...STATUS_ORDER.map(
+      (st) => applications.filter((a) => a.status === st).length
+    )
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>Active Pipeline</span>
+            <Briefcase className="h-4 w-4 text-indigo-400" />
+          </div>
+          <div className="mt-2 text-2xl font-semibold text-zinc-100">
+            {activePipeline.length}
+          </div>
+          <p className="mt-1 text-xs text-zinc-500">
+            {totalApplied} submitted ·{" "}
+            {applications.filter((a) => a.status === "To Apply").length} queued
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>Tier 1 Focus</span>
+            <Target className="h-4 w-4 text-amber-400" />
+          </div>
+          <div className="mt-2 text-2xl font-semibold text-zinc-100">
+            {tier1Active.length}
+          </div>
+          <p className="mt-1 text-xs text-zinc-500">
+            High-fit roles with tailored outreach
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>Follow-Ups Due</span>
+            <Clock className="h-4 w-4 text-rose-400" />
+          </div>
+          <div className="mt-2 text-2xl font-semibold text-zinc-100">
+            {followUpsDue.length}
+          </div>
+          <p className="mt-1 text-xs text-zinc-500">
+            Scheduled on or before {today}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span>Interview Rate</span>
+            <TrendingUp className="h-4 w-4 text-emerald-400" />
+          </div>
+          <div className="mt-2 text-2xl font-semibold text-zinc-100">
+            {interviewRate}%
+          </div>
+          <p className="mt-1 text-xs text-zinc-500">
+            {interviews.length} screens / reviews / finals
+          </p>
+        </div>
+      </div>
+
+      {/* Action Row: Follow-ups + Tier 1 Pipeline */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Follow-Ups Due */}
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-amber-400" />
+              <h2 className="text-sm font-semibold text-zinc-100">
+                Action Queue & Follow-Ups Due
+              </h2>
+            </div>
+            <span className="text-xs text-zinc-500">
+              {followUpsDue.length} items
+            </span>
+          </div>
+
+          {followUpsDue.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-zinc-800 py-8 text-center">
+              <CheckCircle2 className="h-6 w-6 text-emerald-500/70" />
+              <p className="mt-2 text-sm text-zinc-300">All caught up!</p>
+              <p className="text-xs text-zinc-500">
+                No follow-ups due today.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {followUpsDue.map((app) => (
+                <div
+                  key={app.id}
+                  onClick={() => onSelect(app)}
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-zinc-800/90 bg-zinc-950/60 p-3 transition hover:border-zinc-700"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-medium text-zinc-100">
+                        {app.company}
+                      </span>
+                      <StatusBadge status={app.status} />
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-zinc-400">
+                      {app.position} · Due {app.followUpDate}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onQuickStatus(
+                        app.id,
+                        app.status === "To Apply" ? "Applied" : "Outreach Sent"
+                      );
+                    }}
+                    className="shrink-0 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+                  >
+                    {app.status === "To Apply"
+                      ? "Mark Applied"
+                      : "Mark Outreach"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Tier 1 Focus */}
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Target className="h-4 w-4 text-indigo-400" />
+              <h2 className="text-sm font-semibold text-zinc-100">
+                Tier 1 Active Pipeline
+              </h2>
+            </div>
+            <span className="text-xs text-zinc-500">
+              {tier1Active.length} priority roles
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {tier1Active.map((app) => (
+              <div
+                key={app.id}
+                onClick={() => onSelect(app)}
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-zinc-800/90 bg-zinc-950/60 p-3 transition hover:border-zinc-700"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-zinc-100">
+                      {app.company}
+                    </span>
+                    <StatusBadge status={app.status} />
+                    <ResumeBadge version={app.resumeVersion} />
+                  </div>
+                  <p className="mt-1 truncate text-xs text-zinc-400">
+                    {app.position} ·{" "}
+                    <span className="text-zinc-500">
+                      {daysBetween(app.dateApplied)}d ago
+                    </span>
+                  </p>
+                </div>
+                <a
+                  href={CASE_STUDY_URLS[app.caseStudy]}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 hover:border-zinc-700 hover:text-white"
+                  title={`Open ${app.caseStudy} case study`}
+                >
+                  {app.caseStudy}
+                  <ArrowUpRight className="h-3 w-3" />
+                </a>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {/* Analytics Row */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Version A vs Version B */}
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+          <h2 className="text-sm font-semibold text-zinc-100">
+            Resume Performance (A vs B)
+          </h2>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Track which framing gets more screens
+          </p>
+
+          <div className="mt-4 space-y-4">
+            {resumeStats.map((item) => (
+              <div key={item.version} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-zinc-200">{item.label}</span>
+                  <span className="text-zinc-400">
+                    {item.total} total · {item.hits} interviews ({item.rate}%)
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    className={`h-full rounded-full ${
+                      item.version === "Version A"
+                        ? "bg-indigo-500"
+                        : "bg-teal-500"
+                    }`}
+                    style={{
+                      width: `${Math.max(
+                        6,
+                        applications.length > 0
+                          ? (item.total / applications.length) * 100
+                          : 0
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Source Breakdown */}
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+          <h2 className="text-sm font-semibold text-zinc-100">
+            By Channel / Source
+          </h2>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Where your applications & callbacks come from
+          </p>
+
+          <div className="mt-4 space-y-3">
+            {sourceStats.map((s) => (
+              <div
+                key={s.source}
+                className="flex items-center justify-between rounded-lg bg-zinc-950/60 px-3 py-2 text-xs"
+              >
+                <span className="font-medium text-zinc-200">{s.source}</span>
+                <div className="flex items-center gap-3">
+                  <span className="text-zinc-400">{s.total} apps</span>
+                  <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300">
+                    {s.hits} hits
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Pipeline Funnel */}
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+          <h2 className="text-sm font-semibold text-zinc-100">
+            Pipeline Stages
+          </h2>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Current distribution across stages
+          </p>
+
+          <div className="mt-4 space-y-2">
+            {STATUS_ORDER.map((stage) => {
+              const count = applications.filter(
+                (a) => a.status === stage
+              ).length;
+              if (count === 0) return null;
+              return (
+                <div key={stage} className="flex items-center gap-3 text-xs">
+                  <span className="w-28 shrink-0 truncate text-zinc-400">
+                    {stage}
+                  </span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                    <div
+                      className="h-full rounded-full bg-zinc-400"
+                      style={{ width: `${(count / maxStageCount) * 100}%` }}
+                    />
+                  </div>
+                  <span className="w-5 text-right font-medium text-zinc-200">
+                    {count}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
