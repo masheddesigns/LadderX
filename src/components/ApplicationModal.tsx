@@ -15,6 +15,7 @@ import { generateOutreachNote } from "../utils/outreach";
 
 interface ApplicationModalProps {
   initial?: JobApplication | null;
+  isNew?: boolean;
   onClose: () => void;
   onSave: (app: JobApplication) => void;
   onDelete?: (id: string) => void;
@@ -28,6 +29,7 @@ function addDays(dateStr: string, days: number): string {
 
 export function ApplicationModal({
   initial,
+  isNew = false,
   onClose,
   onSave,
   onDelete,
@@ -68,9 +70,12 @@ export function ApplicationModal({
     }));
   };
 
-  const handleCopyOutreach = async () => {
-    const note = form.outreachNote.trim() || generateOutreachNote(form);
-    if (!form.outreachNote.trim()) {
+  const handleCopyOutreach = async (forceRegenerate = false) => {
+    const note =
+      forceRegenerate || !form.outreachNote.trim()
+        ? generateOutreachNote(form)
+        : form.outreachNote;
+    if (forceRegenerate || !form.outreachNote.trim()) {
       setForm((prev) => ({ ...prev, outreachNote: note }));
     }
     try {
@@ -94,7 +99,11 @@ export function ApplicationModal({
       <div className="flex h-full w-full max-w-xl flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <h2 className="text-base font-semibold text-zinc-100">
-            {initial ? `Edit · ${initial.company}` : "New Job Application"}
+            {initial && !isNew
+              ? `Edit · ${initial.company}`
+              : initial
+                ? `New Application · ${initial.company}`
+                : "New Job Application"}
           </h2>
           <button
             type="button"
@@ -368,27 +377,40 @@ export function ApplicationModal({
           </div>
 
           <div>
-            <div className="mb-1 flex items-center justify-between">
+            <div className="mb-1 flex items-center justify-between gap-2">
               <label className="text-xs font-medium text-zinc-400">
                 Outreach / Interview Notes
               </label>
-              <button
-                type="button"
-                onClick={handleCopyOutreach}
-                className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-3 w-3 text-emerald-400" />
-                    Copied!
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" />
-                    Generate & Copy Outreach
-                  </>
+              <div className="flex items-center gap-1.5">
+                {form.outreachNote.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopyOutreach(true)}
+                    className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-300 hover:bg-zinc-800"
+                  >
+                    Regenerate & Copy
+                  </button>
                 )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopyOutreach(false)}
+                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      {form.outreachNote.trim()
+                        ? "Copy Outreach"
+                        : "Generate & Copy Outreach"}
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
             <textarea
               rows={3}
@@ -402,7 +424,7 @@ export function ApplicationModal({
           </div>
 
           <div className="flex items-center justify-between border-t border-zinc-800 pt-4">
-            {initial && onDelete ? (
+            {initial && !isNew && onDelete ? (
               <button
                 type="button"
                 onClick={() => {

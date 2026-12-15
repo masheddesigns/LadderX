@@ -21,7 +21,7 @@ import { ResumeBadge, StatusBadge } from "./StatusBadge";
 interface DashboardViewProps {
   applications: JobApplication[];
   onSelect: (app: JobApplication) => void;
-  onQuickStatus: (id: string, status: JobApplication["status"]) => void;
+  onQuickAction: (app: JobApplication) => void;
 }
 
 function getTodayIso() {
@@ -37,7 +37,7 @@ function daysBetween(dateStr: string): number {
 export function DashboardView({
   applications,
   onSelect,
-  onQuickStatus,
+  onQuickAction,
 }: DashboardViewProps) {
   const today = getTodayIso();
 
@@ -216,16 +216,15 @@ export function DashboardView({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      onQuickStatus(
-                        app.id,
-                        app.status === "To Apply" ? "Applied" : "Outreach Sent"
-                      );
+                      onQuickAction(app);
                     }}
                     className="shrink-0 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
                   >
                     {app.status === "To Apply"
                       ? "Mark Applied"
-                      : "Mark Outreach"}
+                      : app.status === "Applied"
+                        ? "Mark Outreach"
+                        : "Snooze +5d"}
                   </button>
                 </div>
               ))}

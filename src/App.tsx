@@ -57,6 +57,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [editing, setEditing] = useState<JobApplication | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [isNewDraft, setIsNewDraft] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -92,11 +93,28 @@ export default function App() {
     setApplications((prev) => prev.filter((p) => p.id !== id));
   };
 
+  const handleQuickAction = (app: JobApplication) => {
+    const nextFollowUp = new Date(Date.now() + 5 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    if (app.status === "To Apply") {
+      handleUpdate(app.id, { status: "Applied", followUpDate: nextFollowUp });
+    } else if (app.status === "Applied") {
+      handleUpdate(app.id, {
+        status: "Outreach Sent",
+        followUpDate: nextFollowUp,
+      });
+    } else {
+      handleUpdate(app.id, { followUpDate: nextFollowUp });
+    }
+  };
+
   const handleLogFromWatchlist = (company: TargetCompany) => {
     const today = new Date().toISOString().slice(0, 10);
     const followUp = new Date(Date.now() + 5 * 86400000)
       .toISOString()
       .slice(0, 10);
+    setIsNewDraft(true);
     setEditing({
       id: `app-${Date.now()}`,
       company: company.name,
@@ -186,7 +204,15 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setApplications(INITIAL_APPLICATIONS)}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Reset all applications to the default starter pipeline?"
+                  )
+                ) {
+                  setApplications(INITIAL_APPLICATIONS);
+                }
+              }}
               className="hidden items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 sm:inline-flex"
               title="Reset to default starter pipeline"
             >
@@ -261,8 +287,11 @@ export default function App() {
         {tab === "dashboard" && (
           <DashboardView
             applications={applications}
-            onSelect={(app) => setEditing(app)}
-            onQuickStatus={(id, status) => handleUpdate(id, { status })}
+            onSelect={(app) => {
+              setIsNewDraft(false);
+              setEditing(app);
+            }}
+            onQuickAction={handleQuickAction}
           />
         )}
         {tab === "table" && (
@@ -349,8 +378,10 @@ export default function App() {
       {(isCreating || editing) && (
         <ApplicationModal
           initial={editing}
+          isNew={isCreating || isNewDraft}
           onClose={() => {
             setIsCreating(false);
+            setIsNewDraft(false);
             setEditing(null);
           }}
           onSave={handleSave}
