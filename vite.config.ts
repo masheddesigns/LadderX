@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "HireX — Job Application Tracker",
-        short_name: "HireX",
+        name: "LadderX — Job Application Tracker",
+        short_name: "LadderX",
         description:
           "Local-first job application tracker, JD fit scorer, and career pipeline dashboard.",
         theme_color: "#09090b",

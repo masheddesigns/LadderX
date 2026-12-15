@@ -1,6 +1,8 @@
-# HireX
+# LadderX
 
-A fast, local-first **Job Application Tracker & Career Pipeline Dashboard** built with React, TypeScript, Vite, and Tailwind CSS. Designed for running a focused, multi-track job search (A/B resume variants, JD fit scoring, outreach generation, and Notion CSV import/export) without heavy backend or Docker setup.
+**Live App:** [ladderx.vercel.app](https://ladderx.vercel.app/)
+
+A fast, mobile-first **Job Application Tracker & Career Pipeline Dashboard** built with React, TypeScript, Vite, and Tailwind CSS. Designed for running a focused, multi-track job search (A/B resume variants, JD fit scoring, outreach generation, and Notion CSV import/export) without heavy backend or Docker setup.
 
 ---
 
@@ -17,26 +19,29 @@ A fast, local-first **Job Application Tracker & Career Pipeline Dashboard** buil
   - Generate and copy a tailored LinkedIn/recruiter message referencing your matched case study and live link.
 - **All Applications Table & Status Board**
   - Searchable, filterable table (`Tier`, `Resume`, `Status`) with inline status editing and a slide-over detail drawer for JD notes, contacts, and outreach notes.
+  - Mobile-first card list view and sticky bottom navigation bar.
   - Kanban **Status Board** (`To Apply` → `Applied` → `Outreach Sent` → `Screen` → `Portfolio Review` → `Final` → `Offer`).
 - **Target Companies Watchlist**
   - Track direct company career pages, apply rules, check-due status (7-day cadence), and log new Tier 1 applications in one click.
-- **Notion CSV Import & Export**
+- **Notion CSV Import & Export + PWA**
   - Cleanly imports Notion database CSV exports (filtering placeholder rows and normalizing sources/statuses) and exports your updated pipeline back to CSV.
-  - Local-first persistence via `localStorage`.
+  - Installable as a **PWA** on Android/iOS with local-first persistence via `localStorage`.
 
 ---
 
 ## Project Structure
 
 ```text
-hireX/
+ladderX/
 ├── index.html
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts
+├── public/
+│   └── icon.svg                    # LadderX app & PWA icon
 └── src/
     ├── main.tsx
-    ├── App.tsx                     # Root state, localStorage sync, CSV import/export, tabs
+    ├── App.tsx                     # Root state, localStorage sync, CSV import/export, responsive nav
     ├── index.css                   # Tailwind CSS v4 entry
     ├── types.ts                    # JobApplication, TargetCompany, status & tier types
     ├── vite-env.d.ts
@@ -51,7 +56,7 @@ hireX/
         ├── BoardView.tsx           # Kanban pipeline board
         ├── DashboardView.tsx       # KPIs, follow-ups due, A/B & source analytics
         ├── StatusBadge.tsx         # Status, Tier, and Resume badges
-        ├── TableView.tsx           # Searchable, filterable table with inline status
+        ├── TableView.tsx           # Searchable, filterable table & mobile card list
         └── WatchlistView.tsx       # Target companies watchlist & weekly check tracker
 ```
 

@@ -18,15 +18,17 @@ import { BoardView } from "./components/BoardView";
 import { WatchlistView } from "./components/WatchlistView";
 import { ApplicationModal } from "./components/ApplicationModal";
 
-const STORAGE_KEY = "sivek_job_tracker_v1";
-const WATCHLIST_KEY = "sivek_job_watchlist_v1";
+const STORAGE_KEY = "ladderx_job_tracker_v1";
+const WATCHLIST_KEY = "ladderx_job_watchlist_v1";
 
 type Tab = "dashboard" | "table" | "board" | "watchlist";
 
 export default function App() {
   const [applications, setApplications] = useState<JobApplication[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved =
+        localStorage.getItem(STORAGE_KEY) ||
+        localStorage.getItem("sivek_job_tracker_v1");
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -39,7 +41,9 @@ export default function App() {
 
   const [watchlist, setWatchlist] = useState<TargetCompany[]>(() => {
     try {
-      const saved = localStorage.getItem(WATCHLIST_KEY);
+      const saved =
+        localStorage.getItem(WATCHLIST_KEY) ||
+        localStorage.getItem("sivek_job_watchlist_v1");
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -129,7 +133,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `sivek-job-tracker-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `ladderx-tracker-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -140,7 +144,7 @@ export default function App() {
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-6 md:py-4">
           <div className="min-w-0">
             <h1 className="truncate text-base font-semibold tracking-tight text-zinc-100 md:text-lg">
-              HireX · Job Tracker
+              LadderX · Job Tracker
             </h1>
             <p className="hidden text-xs text-zinc-400 sm:block">
               Sivek K Raveendran · Version A (Enterprise/AI) & Version B (Consumer/EdTech)
