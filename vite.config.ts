@@ -9,21 +9,21 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icon.svg"],
+      includeAssets: ["logo.png"],
       manifest: {
         name: "LadderX — Job Application Tracker",
         short_name: "LadderX",
         description:
           "Local-first job application tracker, JD fit scorer, and career pipeline dashboard.",
-        theme_color: "#09090b",
-        background_color: "#09090b",
+        theme_color: "#111d34",
+        background_color: "#111d34",
         display: "standalone",
         start_url: "/",
         icons: [
           {
-            src: "/icon.svg",
-            sizes: "any",
-            type: "image/svg+xml",
+            src: "/logo.png",
+            sizes: "512x512",
+            type: "image/png",
             purpose: "any maskable",
           },
         ],

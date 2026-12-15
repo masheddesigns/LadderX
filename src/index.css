@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+/* LadderX Palette — adapted from logo (#111d34 navy, #f2f5fc steps, #78a9ff sky blue) */
+@theme {
+  --color-zinc-950: #111d34;
+  --color-zinc-900: #16243f;
+  --color-zinc-800: #24375c;
+  --color-zinc-700: #334a78;
+  --color-zinc-600: #4c6494;
+  --color-zinc-500: #7789ad;
+  --color-zinc-400: #9fb0d1;
+  --color-zinc-300: #c7d3eb;
+  --color-zinc-200: #e0e7f7;
+  --color-zinc-100: #f2f5fc;
+
+  --color-indigo-600: #3b76e8;
+  --color-indigo-500: #5a93f5;
+  --color-indigo-400: #78a9ff;
+  --color-indigo-300: #9bc0ff;
+}
+
 @layer base {
   body {
     font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
