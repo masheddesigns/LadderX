@@ -243,6 +243,16 @@ export async function parseApplicationText(
   }
 
   if (!company || !position) {
+    const dashHeader = text.match(
+      /^([A-Z][^\n—–]{1,45}?)\s+[—–-]\s+([A-Z][^\n—–]{2,65})$/m
+    );
+    if (dashHeader) {
+      if (!company) company = dashHeader[1].trim();
+      if (!position) position = dashHeader[2].trim();
+    }
+  }
+
+  if (!company || !position) {
     const lines = text
       .split("\n")
       .map((l) => l.trim())
@@ -251,7 +261,7 @@ export async function parseApplicationText(
           l.length >= 2 &&
           l.length <= 80 &&
           !/^https?:\/\//i.test(l) &&
-          !/^(apply|save|share|easy apply|full-time|part-time|remote|hybrid|on-site|\d+ applicants)/i.test(
+          !/^(location|salary|compensation|pay|experience|posted|job type|employment type|department|team|apply|save|share|easy apply|full-time|part-time|remote|hybrid|on-site|\d+\s+applicants)\b/i.test(
             l
           )
       );

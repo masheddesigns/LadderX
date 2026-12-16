@@ -2,9 +2,11 @@ import { motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowUpRight,
+  Award,
   Briefcase,
   CheckCircle2,
   Clock,
+  Compass,
   FileText,
   Plus,
   Sparkles,
@@ -19,7 +21,8 @@ import {
   type JobApplication,
   type ResumeDocument,
 } from "../types";
-import { ResumeBadge, StatusBadge } from "./StatusBadge";
+import { buildCareerLadderInsight } from "../utils/careerLadder";
+import { ResumeBadge, STATUS_THEME, StatusBadge } from "./StatusBadge";
 
 interface DashboardViewProps {
   applications: JobApplication[];
@@ -28,6 +31,7 @@ interface DashboardViewProps {
   onQuickAction: (app: JobApplication) => void;
   onNewApplication: () => void;
   onOpenResumes: () => void;
+  onNavigate?: (tab: "resumes" | "table" | "board" | "watchlist") => void;
   onLoadDemo: () => void;
 }
 
@@ -48,8 +52,10 @@ export function DashboardView({
   onQuickAction,
   onNewApplication,
   onOpenResumes,
+  onNavigate,
   onLoadDemo,
 }: DashboardViewProps) {
+  const career = buildCareerLadderInsight(resumes, applications);
   if (applications.length === 0) {
     return (
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center sm:p-12">
@@ -444,12 +450,12 @@ export function DashboardView({
                     {stage}
                   </span>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${(count / maxStageCount) * 100}%` }}
-                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                      className="h-full rounded-full bg-zinc-400"
-                    />
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${(count / maxStageCount) * 100}%` }}
+                        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                        className={`h-full rounded-full ${STATUS_THEME[stage].dot}`}
+                      />
                   </div>
                   <span className="w-5 text-right font-medium text-zinc-200">
                     {count}
@@ -460,6 +466,146 @@ export function DashboardView({
           </div>
         </section>
       </div>
+
+      {/* Career Ladder & Income Growth */}
+      <section className="rounded-xl border border-indigo-500/25 bg-gradient-to-br from-zinc-900/90 via-zinc-900/70 to-indigo-950/30 p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
+              <Compass className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-zinc-100">
+                  Career Ladder &amp; Income Growth
+                </h2>
+                <span className="rounded-full border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
+                  {career.stageLabel}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Next milestone: {career.nextMilestone}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-1.5 font-medium text-zinc-200">
+              <Award className="h-3.5 w-3.5 text-amber-400" />
+              Readiness: {career.readinessScore}/100
+            </span>
+            {career.bestAtsScore !== null && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 font-medium text-emerald-300">
+                Best ATS: {career.bestAtsScore}/100
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* 4-Stage Ladder Progress */}
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            "1. Foundation",
+            "2. Interview-Ready",
+            "3. High-Leverage",
+            "4. Offer & Comp",
+          ].map((label, idx) => {
+            const reached = idx <= career.stageIndex;
+            const current = idx === career.stageIndex;
+            return (
+              <div
+                key={label}
+                className={`rounded-lg border px-3 py-2 text-xs transition ${
+                  current
+                    ? "border-indigo-500/60 bg-indigo-500/15 font-semibold text-indigo-200"
+                    : reached
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                      : "border-zinc-800 bg-zinc-950/50 text-zinc-500"
+                }`}
+              >
+                {label}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Strengths & Skill Gaps from JDs */}
+        {(career.matchedStrengths.length > 0 ||
+          career.topSkillGaps.length > 0 ||
+          career.topRoles.length > 0) && (
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+            {career.matchedStrengths.length > 0 && (
+              <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">
+                  Matched Market Strengths
+                </span>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {career.matchedStrengths.map((kw) => (
+                    <span
+                      key={kw}
+                      className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300"
+                    >
+                      {kw}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {career.topSkillGaps.length > 0 && (
+              <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">
+                  JD Skill Gaps to Unlock Higher Comp
+                </span>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {career.topSkillGaps.map((kw) => (
+                    <span
+                      key={kw}
+                      className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-300"
+                    >
+                      + {kw}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Prioritized Career Actions */}
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+          {career.actions.map((act) => (
+            <div
+              key={act.id}
+              className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5"
+            >
+              <div>
+                <span className="inline-block rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">
+                  {act.impact}
+                </span>
+                <h3 className="mt-2 text-xs font-semibold text-zinc-100">
+                  {act.title}
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
+                  {act.detail}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigate
+                    ? onNavigate(act.targetTab)
+                    : act.targetTab === "resumes" && onOpenResumes()
+                }
+                className="mt-3 inline-flex w-fit items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700"
+              >
+                {act.ctaLabel}
+                <ArrowUpRight className="h-3 w-3" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

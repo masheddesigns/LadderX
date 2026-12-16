@@ -666,6 +666,7 @@ export default function App() {
                   setIsCreating(true);
                 }}
                 onOpenResumes={() => setTab("resumes")}
+                onNavigate={(t) => setTab(t)}
                 onLoadDemo={handleLoadDemo}
               />
             )}

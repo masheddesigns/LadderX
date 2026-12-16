@@ -595,7 +595,7 @@ export function ResumesView({
               {justSaved ? "Saved" : "Auto-saved"}
             </motion.span>
           </div>
-          <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               disabled={importing}
@@ -2055,7 +2055,7 @@ export function ResumesView({
           </div>
 
           {/* Sticky Auto-Save Footer directly below the editor fields */}
-          <div className="sticky bottom-16 z-20 -mx-4 -mb-3 mt-1 flex items-center justify-between gap-2 rounded-b-xl border-t border-zinc-800 bg-zinc-900/95 px-4 py-2.5 backdrop-blur-md sm:-mx-5 sm:px-5 lg:bottom-0">
+          <div className="sticky bottom-[56px] z-20 -mx-4 -mb-3 mt-1 flex items-center justify-between gap-2 rounded-b-xl border-t border-zinc-800 bg-zinc-900/95 px-4 py-2.5 shadow-[0_-6px_14px_rgba(17,29,52,0.85)] backdrop-blur-md sm:-mx-5 sm:px-5 lg:bottom-0 lg:shadow-none">
             <AnimatePresence mode="wait">
               {justSaved ? (
                 <motion.div

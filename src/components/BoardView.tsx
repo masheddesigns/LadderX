@@ -122,8 +122,10 @@ export function BoardView({
                     <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
                       {app.position}
                     </p>
-                    <div className="mt-3 flex items-center justify-between">
-                      <ResumeBadge name={app.resumeName} />
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1 overflow-hidden">
+                        <ResumeBadge name={app.resumeName} />
+                      </div>
                       {col !== "Offer" && (
                         <button
                           type="button"
@@ -131,7 +133,7 @@ export function BoardView({
                             e.stopPropagation();
                             moveNext(app);
                           }}
-                          className="inline-flex items-center gap-0.5 rounded bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700"
                           title="Advance to next stage"
                         >
                           Next
