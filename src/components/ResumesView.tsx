@@ -16,6 +16,7 @@ import {
   Gauge,
   Link2,
   Printer,
+  Share2,
   Trash2,
   X,
   XCircle,
@@ -33,6 +34,7 @@ import {
 import { evaluateAtsScore, generateCoverLetter } from "../utils/atsScorer";
 import { extractTextFromFile, parseResumeText } from "../utils/resumeParser";
 import { ResumePreview } from "./ResumePreview";
+import { ShareResumeModal } from "./ShareResumeModal";
 
 interface ResumesViewProps {
   resumes: ResumeDocument[];
@@ -220,6 +222,7 @@ export function ResumesView({
   const [coverLetter, setCoverLetter] = useState("");
   const [copiedCover, setCopiedCover] = useState(false);
   const [linkTriggerKey, setLinkTriggerKey] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const savedTimerRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -658,6 +661,15 @@ export function ResumesView({
               ATS {atsEval.overallScore}/100
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/25 sm:min-h-0"
+            title="Share read-only resume link or HR intro pack"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Share HR
+          </button>
           <button
             type="button"
             onClick={() => window.print()}
@@ -2170,6 +2182,15 @@ export function ResumesView({
           </div>
         </div>
       )}
+      <AnimatePresence>
+        {shareOpen && (
+          <ShareResumeModal
+            resume={active}
+            onDownloadPdf={handleDownloadPdf}
+            onClose={() => setShareOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -39,6 +39,11 @@ import { SupportModal } from "./components/SupportModal";
 import { PrivacyModal } from "./components/PrivacyModal";
 import { TermsModal } from "./components/TermsModal";
 import { GoogleIcon } from "./components/GoogleIcon";
+import { SharedResumeView } from "./components/SharedResumeView";
+import {
+  decodeSharedResume,
+  getShareTokenFromLocation,
+} from "./utils/shareResume";
 
 const APPS_KEY = "ladderx_apps_v2";
 const RESUMES_KEY = "ladderx_resumes_v2";
@@ -102,6 +107,7 @@ export default function App() {
   >("idle");
   const [lastSyncedAt, setLastSyncedAt] = useState("");
   const [syncError, setSyncError] = useState("");
+  const [sharedResume, setSharedResume] = useState<ResumeDocument | null>(null);
   const [statusToast, setStatusToast] = useState<{
     id: number;
     company: string;
@@ -111,6 +117,21 @@ export default function App() {
   const toastTimersRef = useRef<{ done?: number; clear?: number }>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
   const skipNextAutoSync = useRef(false);
+
+  useEffect(() => {
+    const loadShare = async () => {
+      const token = getShareTokenFromLocation();
+      if (!token) {
+        setSharedResume(null);
+        return;
+      }
+      const decoded = await decodeSharedResume(token);
+      setSharedResume(decoded);
+    };
+    void loadShare();
+    window.addEventListener("hashchange", loadShare);
+    return () => window.removeEventListener("hashchange", loadShare);
+  }, []);
 
   useEffect(() => {
     try {
@@ -380,6 +401,32 @@ export default function App() {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const clearShareFromUrl = () => {
+    setSharedResume(null);
+    window.history.replaceState(null, "", "/");
+  };
+
+  if (sharedResume) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <SharedResumeView
+          resume={sharedResume}
+          onImportToWorkspace={(doc) => {
+            const copy: ResumeDocument = {
+              ...doc,
+              id: `res-${Date.now()}`,
+              updatedAt: new Date().toISOString().slice(0, 10),
+            };
+            handleSaveResume(copy);
+            clearShareFromUrl();
+            setTab("resumes");
+          }}
+          onOpenLadderX={clearShareFromUrl}
+        />
+      </MotionConfig>
+    );
+  }
 
   return (
     <MotionConfig reducedMotion="user">
