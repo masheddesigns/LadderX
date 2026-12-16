@@ -90,36 +90,88 @@ export function DashboardView({
   };
   if (applications.length === 0) {
     return (
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center sm:p-12">
-        <h2 className="text-xl font-semibold text-zinc-100">
-          Welcome to LadderX
-        </h2>
-        <p className="mx-auto mt-2 max-w-lg text-sm text-zinc-400">
-          Your clean, local-first workspace for building tailored resumes,
-          scoring job descriptions, and tracking every application in one place.
-        </p>
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-10">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold text-zinc-100">
+            Welcome to LadderX
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-lg text-xs text-zinc-400 sm:text-sm">
+            Choose what you want to do first—build an ATS-ready resume, log an
+            application, or organize your job search.
+          </p>
+        </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <div className="mx-auto mt-6 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
             onClick={onOpenResumes}
-            className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+            className="flex items-start gap-3 rounded-xl border border-indigo-500/35 bg-indigo-500/10 p-4 text-left transition hover:border-indigo-400/60 hover:bg-indigo-500/15"
           >
-            <FileText className="h-4 w-4 text-indigo-400" />
-            1. Create Your Resume
+            <FileText className="mt-0.5 h-5 w-5 shrink-0 text-indigo-400" />
+            <div>
+              <div className="text-sm font-semibold text-zinc-100">
+                Build or Import Resume
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Only need a resume? Import PDF/DOCX, check ATS score &amp; export A4 PDF.
+              </p>
+            </div>
           </button>
+
           <button
             type="button"
             onClick={onNewApplication}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-medium text-white hover:bg-indigo-500"
+            className="flex items-start gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-left transition hover:border-emerald-400/60 hover:bg-emerald-500/15"
           >
-            <Plus className="h-4 w-4" />
-            2. Add First Application
+            <Plus className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+            <div>
+              <div className="text-sm font-semibold text-zinc-100">
+                Add First Application
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Paste a job post, scan a screenshot, or drop a link to auto-fill.
+              </p>
+            </div>
           </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate?.("board")}
+            className="flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 text-left transition hover:border-zinc-700"
+          >
+            <Target className="mt-0.5 h-5 w-5 shrink-0 text-violet-400" />
+            <div>
+              <div className="text-sm font-semibold text-zinc-100">
+                Open Pipeline Board
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Track stages visually from To Apply to Offer with drag &amp; drop.
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate?.("watchlist")}
+            className="flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 text-left transition hover:border-zinc-700"
+          >
+            <Compass className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+            <div>
+              <div className="text-sm font-semibold text-zinc-100">
+                Target Companies Watchlist
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Save direct company career pages and get weekly check reminders.
+              </p>
+            </div>
+          </button>
+        </div>
+
+        <div className="mt-6 flex justify-center">
           <button
             type="button"
             onClick={onLoadDemo}
-            className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-700"
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-2 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white"
           >
             <Sparkles className="h-4 w-4 text-amber-400" />
             Load Demo Data

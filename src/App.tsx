@@ -41,6 +41,10 @@ import { TermsModal } from "./components/TermsModal";
 import { GoogleIcon } from "./components/GoogleIcon";
 import { SharedResumeView } from "./components/SharedResumeView";
 import {
+  OnboardingModal,
+  type OnboardingDestination,
+} from "./components/OnboardingModal";
+import {
   decodeSharedResume,
   getShareTokenFromLocation,
 } from "./utils/shareResume";
@@ -81,6 +85,24 @@ export default function App() {
   const [isCreating, setIsCreating] = useState(false);
   const [isNewDraft, setIsNewDraft] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const done = localStorage.getItem("ladderx_onboarded");
+      const hasData =
+        loadJson(APPS_KEY, []).length > 0 ||
+        loadJson(RESUMES_KEY, []).length > 0;
+      const params = new URLSearchParams(window.location.search);
+      const isIncoming =
+        Boolean(getShareTokenFromLocation()) ||
+        params.has("url") ||
+        params.has("text") ||
+        params.has("title");
+      return !done && !hasData && !isIncoming;
+    } catch {
+      return false;
+    }
+  });
   const [privacyOpen, setPrivacyOpen] = useState(() => {
     if (typeof window === "undefined") return false;
     return (
@@ -380,6 +402,28 @@ export default function App() {
       jdNotes: "",
       outreachNote: "",
     });
+  };
+
+  const handleOnboardingSelect = (dest: OnboardingDestination) => {
+    setOnboardingOpen(false);
+    try {
+      localStorage.setItem("ladderx_onboarded", "1");
+    } catch {
+      // ignore storage errors
+    }
+    if (dest === "resumes") {
+      setTab("resumes");
+    } else if (dest === "new-app") {
+      setTab("table");
+      setIsNewDraft(false);
+      setIsCreating(true);
+    } else if (dest === "board") {
+      setTab("board");
+    } else if (dest === "watchlist") {
+      setTab("watchlist");
+    } else if (dest === "demo") {
+      handleLoadDemo();
+    }
   };
 
   const handleLoadDemo = () => {
@@ -865,6 +909,10 @@ export default function App() {
             onImportBackup={() => fileInputRef.current?.click()}
             onExportBackup={handleExportBackup}
             onClearAll={handleClearAll}
+            onOpenOnboarding={() => {
+              setSupportOpen(false);
+              setOnboardingOpen(true);
+            }}
             onOpenPrivacy={() => setPrivacyOpen(true)}
             onOpenTerms={() => setTermsOpen(true)}
             onClose={() => setSupportOpen(false)}
@@ -918,6 +966,12 @@ export default function App() {
             onSave={handleSave}
             onDelete={handleDelete}
           />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {onboardingOpen && (
+          <OnboardingModal onSelect={handleOnboardingSelect} />
         )}
       </AnimatePresence>
 

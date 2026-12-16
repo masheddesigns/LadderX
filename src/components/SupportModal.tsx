@@ -38,6 +38,7 @@ interface SupportModalProps {
   onImportBackup: () => void;
   onExportBackup: () => void;
   onClearAll: () => void;
+  onOpenOnboarding?: () => void;
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
   onClose: () => void;
@@ -61,6 +62,7 @@ export function SupportModal({
   onImportBackup,
   onExportBackup,
   onClearAll,
+  onOpenOnboarding,
   onOpenPrivacy,
   onOpenTerms,
   onClose,
@@ -415,7 +417,18 @@ export function SupportModal({
           </div>
         </div>
         <div className="mt-4 flex items-center justify-between border-t border-zinc-800/80 pt-3 text-[11px] text-zinc-500">
-          <span>Privacy-first · No tracking</span>
+          <div className="flex items-center gap-3">
+            <span>Privacy-first</span>
+            {onOpenOnboarding && (
+              <button
+                type="button"
+                onClick={onOpenOnboarding}
+                className="text-indigo-400 hover:underline"
+              >
+                Quick Start Guide
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-3">
             <button
               type="button"
