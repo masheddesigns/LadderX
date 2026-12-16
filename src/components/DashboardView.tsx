@@ -170,7 +170,13 @@ export function DashboardView({
     <div className="space-y-6">
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, delay: 0 }}
+          whileHover={{ y: -2 }}
+          className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 transition-colors hover:border-zinc-700"
+        >
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Active Pipeline</span>
             <Briefcase className="h-4 w-4 text-indigo-400" />
@@ -182,9 +188,15 @@ export function DashboardView({
             {totalApplied} submitted ·{" "}
             {applications.filter((a) => a.status === "To Apply").length} queued
           </p>
-        </div>
+        </motion.div>
 
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, delay: 0.05 }}
+          whileHover={{ y: -2 }}
+          className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 transition-colors hover:border-zinc-700"
+        >
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Tier 1 Focus</span>
             <Target className="h-4 w-4 text-amber-400" />
@@ -195,9 +207,15 @@ export function DashboardView({
           <p className="mt-1 text-xs text-zinc-500">
             High-fit roles with tailored outreach
           </p>
-        </div>
+        </motion.div>
 
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, delay: 0.1 }}
+          whileHover={{ y: -2 }}
+          className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 transition-colors hover:border-zinc-700"
+        >
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Follow-Ups Due</span>
             <Clock className="h-4 w-4 text-rose-400" />
@@ -208,9 +226,15 @@ export function DashboardView({
           <p className="mt-1 text-xs text-zinc-500">
             Scheduled on or before {today}
           </p>
-        </div>
+        </motion.div>
 
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, delay: 0.15 }}
+          whileHover={{ y: -2 }}
+          className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 transition-colors hover:border-zinc-700"
+        >
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Interview Rate</span>
             <TrendingUp className="h-4 w-4 text-emerald-400" />
@@ -221,7 +245,7 @@ export function DashboardView({
           <p className="mt-1 text-xs text-zinc-500">
             {interviews.length} screens / reviews / finals
           </p>
-        </div>
+        </motion.div>
       </div>
 
       {/* Action Row */}

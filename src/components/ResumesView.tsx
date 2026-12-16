@@ -815,28 +815,34 @@ export function ResumesView({
 
       {/* Mobile Edit / Preview Switcher */}
       <div className="no-print grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/80 p-1 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobilePane("edit")}
-          className={`rounded-lg py-2 text-xs font-medium transition ${
-            mobilePane === "edit"
-              ? "bg-indigo-600 text-white"
-              : "text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          Edit Resume
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobilePane("preview")}
-          className={`rounded-lg py-2 text-xs font-medium transition ${
-            mobilePane === "preview"
-              ? "bg-indigo-600 text-white"
-              : "text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          A4 Preview ({pageCount})
-        </button>
+        {(
+          [
+            { id: "edit", label: "Edit Resume" },
+            { id: "preview", label: `A4 Preview (${pageCount})` },
+          ] as const
+        ).map(({ id, label }) => {
+          const isSelected = mobilePane === id;
+          return (
+            <motion.button
+              key={id}
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => setMobilePane(id)}
+              className={`relative rounded-lg py-2 text-xs font-medium transition-colors ${
+                isSelected ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {isSelected && (
+                <motion.span
+                  layoutId="mobile-resume-pane"
+                  transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                  className="absolute inset-0 rounded-lg bg-indigo-600"
+                />
+              )}
+              <span className="relative z-10">{label}</span>
+            </motion.button>
+          );
+        })}
       </div>
 
       {/* Editor + Live Preview */}

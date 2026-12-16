@@ -651,56 +651,38 @@ export default function App() {
         aria-label="Mobile navigation"
         className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
-        <button
-          type="button"
-          onClick={() => setTab("dashboard")}
-          className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
-            tab === "dashboard" ? "text-indigo-400" : "text-zinc-400"
-          }`}
-        >
-          <LayoutDashboard className="h-4 w-4" />
-          Home
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("resumes")}
-          className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
-            tab === "resumes" ? "text-indigo-400" : "text-zinc-400"
-          }`}
-        >
-          <FileText className="h-4 w-4" />
-          Resumes
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("table")}
-          className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
-            tab === "table" ? "text-indigo-400" : "text-zinc-400"
-          }`}
-        >
-          <Table2 className="h-4 w-4" />
-          Apps
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("board")}
-          className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
-            tab === "board" ? "text-indigo-400" : "text-zinc-400"
-          }`}
-        >
-          <Kanban className="h-4 w-4" />
-          Board
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("watchlist")}
-          className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
-            tab === "watchlist" ? "text-indigo-400" : "text-zinc-400"
-          }`}
-        >
-          <Building2 className="h-4 w-4" />
-          Targets
-        </button>
+        {(
+          [
+            { id: "dashboard", label: "Home", Icon: LayoutDashboard },
+            { id: "resumes", label: "Resumes", Icon: FileText },
+            { id: "table", label: "Apps", Icon: Table2 },
+            { id: "board", label: "Board", Icon: Kanban },
+            { id: "watchlist", label: "Targets", Icon: Building2 },
+          ] as const
+        ).map(({ id, label, Icon }) => {
+          const active = tab === id;
+          return (
+            <motion.button
+              key={id}
+              type="button"
+              whileTap={{ scale: 0.92 }}
+              onClick={() => setTab(id)}
+              className={`relative flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+                active ? "text-indigo-400" : "text-zinc-400"
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="mobile-nav-pill"
+                  transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                  className="absolute top-0 h-0.5 w-8 rounded-full bg-indigo-400"
+                />
+              )}
+              <Icon className="h-4 w-4" />
+              {label}
+            </motion.button>
+          );
+        })}
       </nav>
 
       <AnimatePresence>

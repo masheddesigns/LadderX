@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion } from "framer-motion";
 import {
   ArrowUpRight,
   Check,
@@ -130,12 +131,16 @@ export function WatchlistView({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {companies.map((company) => {
+          {companies.map((company, idx) => {
             const due = isDueForCheck(company.lastChecked);
             return (
-              <div
+              <motion.div
                 key={company.id}
-                className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 p-4"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: Math.min(idx * 0.04, 0.2) }}
+                whileHover={{ y: -2 }}
+                className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 transition-colors hover:border-zinc-700"
               >
                 <div>
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -202,7 +207,7 @@ export function WatchlistView({
                     </button>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>
