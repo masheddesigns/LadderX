@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   Building2,
+  CheckCircle2,
   Cloud,
   Download,
   FileText,
   HelpCircle,
   Kanban,
   LayoutDashboard,
+  Loader2,
   Plus,
   Table2,
   Trash2,
@@ -100,6 +102,13 @@ export default function App() {
   >("idle");
   const [lastSyncedAt, setLastSyncedAt] = useState("");
   const [syncError, setSyncError] = useState("");
+  const [statusToast, setStatusToast] = useState<{
+    id: number;
+    company: string;
+    status: string;
+    phase: "updating" | "done";
+  } | null>(null);
+  const toastTimersRef = useRef<{ done?: number; clear?: number }>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
   const skipNextAutoSync = useRef(false);
 
@@ -204,14 +213,41 @@ export default function App() {
     localStorage.removeItem("ladderx_google_user");
   };
 
+  const notifyStatusUpdate = (company: string, status: string) => {
+    if (toastTimersRef.current.done) {
+      window.clearTimeout(toastTimersRef.current.done);
+    }
+    if (toastTimersRef.current.clear) {
+      window.clearTimeout(toastTimersRef.current.clear);
+    }
+    const id = Date.now();
+    setStatusToast({ id, company, status, phase: "updating" });
+    toastTimersRef.current.done = window.setTimeout(() => {
+      setStatusToast((prev) =>
+        prev && prev.id === id ? { ...prev, phase: "done" } : prev
+      );
+    }, 280);
+    toastTimersRef.current.clear = window.setTimeout(() => {
+      setStatusToast((prev) => (prev && prev.id === id ? null : prev));
+    }, 2600);
+  };
+
   const handleSave = (app: JobApplication) => {
+    const existing = applications.find((p) => p.id === app.id);
     setApplications((prev) => {
       const exists = prev.some((p) => p.id === app.id);
       return exists ? prev.map((p) => (p.id === app.id ? app : p)) : [app, ...prev];
     });
+    if (!existing || existing.status !== app.status) {
+      notifyStatusUpdate(app.company || "Application", app.status);
+    }
   };
 
   const handleUpdate = (id: string, patch: Partial<JobApplication>) => {
+    if (patch.status) {
+      const target = applications.find((p) => p.id === id);
+      notifyStatusUpdate(target?.company || "Application", patch.status);
+    }
     setApplications((prev) =>
       prev.map((p) => (p.id === id ? { ...p, ...patch } : p))
     );
@@ -757,6 +793,37 @@ export default function App() {
             onSave={handleSave}
             onDelete={handleDelete}
           />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {statusToast && (
+          <motion.div
+            key={statusToast.id}
+            initial={{ opacity: 0, y: 16, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.94 }}
+            transition={{ type: "spring", stiffness: 460, damping: 32 }}
+            className="no-print pointer-events-none fixed bottom-20 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-700/80 bg-zinc-900/95 px-3.5 py-2 text-xs font-medium text-zinc-100 shadow-2xl backdrop-blur-md sm:bottom-6"
+          >
+            {statusToast.phase === "updating" ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-400" />
+                <span className="truncate">
+                  Updating {statusToast.company}…
+                </span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span className="truncate">
+                  {statusToast.company}{" "}
+                  <span className="text-zinc-400">→</span>{" "}
+                  <span className="text-emerald-300">{statusToast.status}</span>
+                </span>
+              </>
+            )}
+          </motion.div>
         )}
       </AnimatePresence>
     </div>
