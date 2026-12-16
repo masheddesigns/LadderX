@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { Check, Copy, Sparkles, Trash2, X } from "lucide-react";
 import {
   STATUS_ORDER,
@@ -62,6 +63,14 @@ export function ApplicationModal({
   const activeResume =
     resumes.find((r) => r.id === form.resumeId) ?? defaultResume;
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   const handleScoreJd = () => {
     if (!form.jdNotes.trim()) return;
     const res = analyzeJobDescription(form.jdNotes, resumes);
@@ -102,8 +111,22 @@ export function ApplicationModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/70 backdrop-blur-xs">
-      <div className="flex h-full w-full max-w-xl flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16 }}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-end bg-black/70 backdrop-blur-xs"
+    >
+      <motion.div
+        initial={{ x: 40, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        exit={{ x: 40, opacity: 0 }}
+        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+        onClick={(e) => e.stopPropagation()}
+        className="flex h-full w-full max-w-xl flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <h2 className="text-base font-semibold text-zinc-100">
             {initial && !isNew
@@ -123,8 +146,9 @@ export function ApplicationModal({
 
         <form
           onSubmit={handleSubmit}
-          className="flex-1 space-y-4 overflow-y-auto p-6"
+          className="flex min-h-0 flex-1 flex-col"
         >
+          <div className="flex-1 space-y-4 overflow-y-auto p-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
@@ -431,13 +455,16 @@ export function ApplicationModal({
             />
           </div>
 
-          <div className="flex items-center justify-between border-t border-zinc-800 pt-4">
+          </div>
+          <div className="flex shrink-0 items-center justify-between border-t border-zinc-800 bg-zinc-950 px-6 py-4">
             {initial && !isNew && onDelete ? (
               <button
                 type="button"
                 onClick={() => {
-                  onDelete(initial.id);
-                  onClose();
+                  if (window.confirm(`Delete application for "${initial.company}"?`)) {
+                    onDelete(initial.id);
+                    onClose();
+                  }
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
               >
@@ -464,7 +491,7 @@ export function ApplicationModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

@@ -38,7 +38,10 @@ export function TierBadge({ tier }: { tier: ApplicationTier }) {
 
 export function ResumeBadge({ name }: { name: string }) {
   return (
-    <span className="inline-flex max-w-[160px] items-center truncate rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2 py-0.5 text-xs font-medium text-indigo-300">
+    <span
+      title={name || "Default Resume"}
+      className="inline-flex max-w-[220px] items-center truncate rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2 py-0.5 text-xs font-medium text-indigo-300"
+    >
       {name || "Default Resume"}
     </span>
   );

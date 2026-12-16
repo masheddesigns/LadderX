@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   Building2,
   Download,
@@ -226,6 +227,7 @@ export default function App() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="print-root min-h-screen bg-zinc-950 text-zinc-100">
       <header className="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-6 md:py-4">
@@ -287,151 +289,147 @@ export default function App() {
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
-            <button
+            <motion.button
+              whileTap={{ scale: 0.97 }}
               type="button"
               onClick={() => {
                 setIsNewDraft(false);
                 setIsCreating(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+              className="inline-flex select-none items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500"
             >
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">New Application</span>
               <span className="sm:hidden">Add</span>
-            </button>
+            </motion.button>
           </div>
         </div>
 
-        {/* Desktop Navigation Tabs */}
+        {/* Desktop Navigation Tabs with gliding indicator */}
         <div className="mx-auto hidden max-w-7xl gap-1 px-6 md:flex">
-          <button
-            type="button"
-            onClick={() => setTab("dashboard")}
-            className={`inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition ${
-              tab === "dashboard"
-                ? "border-indigo-500 text-zinc-100"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <LayoutDashboard className="h-3.5 w-3.5" />
-            Dashboard
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("resumes")}
-            className={`inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition ${
-              tab === "resumes"
-                ? "border-indigo-500 text-zinc-100"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            Resumes ({resumes.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("table")}
-            className={`inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition ${
-              tab === "table"
-                ? "border-indigo-500 text-zinc-100"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <Table2 className="h-3.5 w-3.5" />
-            Applications ({applications.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("board")}
-            className={`inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition ${
-              tab === "board"
-                ? "border-indigo-500 text-zinc-100"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <Kanban className="h-3.5 w-3.5" />
-            Board
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("watchlist")}
-            className={`inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition ${
-              tab === "watchlist"
-                ? "border-indigo-500 text-zinc-100"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <Building2 className="h-3.5 w-3.5" />
-            Targets ({watchlist.length})
-          </button>
+          {(
+            [
+              { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+              {
+                id: "resumes",
+                label: `Resumes (${resumes.length})`,
+                icon: FileText,
+              },
+              {
+                id: "table",
+                label: `Applications (${applications.length})`,
+                icon: Table2,
+              },
+              { id: "board", label: "Board", icon: Kanban },
+              {
+                id: "watchlist",
+                label: `Targets (${watchlist.length})`,
+                icon: Building2,
+              },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => {
+            const isActive = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`relative inline-flex select-none items-center gap-2 px-3 py-2.5 text-xs font-medium transition ${
+                  isActive
+                    ? "text-zinc-100"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+                {isActive && (
+                  <motion.span
+                    layoutId="desktop-nav-indicator"
+                    transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                    className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-indigo-400"
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-5 pb-24 md:px-6 md:py-6 md:pb-8 print:p-0">
-        {tab === "dashboard" && (
-          <DashboardView
-            applications={applications}
-            resumes={resumes}
-            onSelect={(app) => {
-              setIsNewDraft(false);
-              setEditing(app);
-            }}
-            onQuickAction={handleQuickAction}
-            onNewApplication={() => {
-              setIsNewDraft(false);
-              setIsCreating(true);
-            }}
-            onOpenResumes={() => setTab("resumes")}
-            onLoadDemo={handleLoadDemo}
-          />
-        )}
-        {tab === "resumes" && (
-          <ResumesView
-            resumes={resumes}
-            onSaveResume={handleSaveResume}
-            onDeleteResume={handleDeleteResume}
-          />
-        )}
-        {tab === "table" && (
-          <TableView
-            applications={applications}
-            resumes={resumes}
-            onSelect={(app) => {
-              setIsNewDraft(false);
-              setEditing(app);
-            }}
-            onUpdate={handleUpdate}
-          />
-        )}
-        {tab === "board" && (
-          <BoardView
-            applications={applications}
-            onSelect={(app) => {
-              setIsNewDraft(false);
-              setEditing(app);
-            }}
-            onUpdate={handleUpdate}
-          />
-        )}
-        {tab === "watchlist" && (
-          <WatchlistView
-            companies={watchlist}
-            resumes={resumes}
-            onAdd={(c) => setWatchlist((prev) => [c, ...prev])}
-            onMarkChecked={(id) => {
-              const today = new Date().toISOString().slice(0, 10);
-              setWatchlist((prev) =>
-                prev.map((c) =>
-                  c.id === id ? { ...c, lastChecked: today } : c
-                )
-              );
-            }}
-            onDelete={(id) =>
-              setWatchlist((prev) => prev.filter((c) => c.id !== id))
-            }
-            onLogApplication={handleLogFromWatchlist}
-          />
-        )}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {tab === "dashboard" && (
+              <DashboardView
+                applications={applications}
+                resumes={resumes}
+                onSelect={(app) => {
+                  setIsNewDraft(false);
+                  setEditing(app);
+                }}
+                onQuickAction={handleQuickAction}
+                onNewApplication={() => {
+                  setIsNewDraft(false);
+                  setIsCreating(true);
+                }}
+                onOpenResumes={() => setTab("resumes")}
+                onLoadDemo={handleLoadDemo}
+              />
+            )}
+            {tab === "resumes" && (
+              <ResumesView
+                resumes={resumes}
+                onSaveResume={handleSaveResume}
+                onDeleteResume={handleDeleteResume}
+              />
+            )}
+            {tab === "table" && (
+              <TableView
+                applications={applications}
+                resumes={resumes}
+                onSelect={(app) => {
+                  setIsNewDraft(false);
+                  setEditing(app);
+                }}
+                onUpdate={handleUpdate}
+              />
+            )}
+            {tab === "board" && (
+              <BoardView
+                applications={applications}
+                onSelect={(app) => {
+                  setIsNewDraft(false);
+                  setEditing(app);
+                }}
+                onUpdate={handleUpdate}
+              />
+            )}
+            {tab === "watchlist" && (
+              <WatchlistView
+                companies={watchlist}
+                resumes={resumes}
+                onAdd={(c) => setWatchlist((prev) => [c, ...prev])}
+                onMarkChecked={(id) => {
+                  const today = new Date().toISOString().slice(0, 10);
+                  setWatchlist((prev) =>
+                    prev.map((c) =>
+                      c.id === id ? { ...c, lastChecked: today } : c
+                    )
+                  );
+                }}
+                onDelete={(id) =>
+                  setWatchlist((prev) => prev.filter((c) => c.id !== id))
+                }
+                onLogApplication={handleLogFromWatchlist}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       {/* Mobile Bottom Navigation */}
@@ -491,20 +489,23 @@ export default function App() {
         </button>
       </nav>
 
-      {(isCreating || editing) && (
-        <ApplicationModal
-          initial={editing}
-          resumes={resumes}
-          isNew={isCreating || isNewDraft}
-          onClose={() => {
-            setIsCreating(false);
-            setIsNewDraft(false);
-            setEditing(null);
-          }}
-          onSave={handleSave}
-          onDelete={handleDelete}
-        />
-      )}
+      <AnimatePresence>
+        {(isCreating || editing) && (
+          <ApplicationModal
+            initial={editing}
+            resumes={resumes}
+            isNew={isCreating || isNewDraft}
+            onClose={() => {
+              setIsCreating(false);
+              setIsNewDraft(false);
+              setEditing(null);
+            }}
+            onSave={handleSave}
+            onDelete={handleDelete}
+          />
+        )}
+      </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

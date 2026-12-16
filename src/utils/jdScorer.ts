@@ -14,14 +14,19 @@ const STOP_WORDS = new Set([
   "above",
   "across",
   "after",
+  "all",
   "along",
   "always",
   "among",
   "and",
+  "any",
+  "are",
   "around",
   "based",
   "build",
   "building",
+  "but",
+  "can",
   "comfortable",
   "company",
   "create",
@@ -37,11 +42,13 @@ const STOP_WORDS = new Set([
   "features",
   "focus",
   "focused",
+  "for",
   "from",
   "functional",
   "great",
   "have",
   "high",
+  "how",
   "including",
   "into",
   "join",
@@ -56,7 +63,9 @@ const STOP_WORDS = new Set([
   "must",
   "need",
   "nice",
+  "not",
   "other",
+  "our",
   "over",
   "people",
   "product",
@@ -73,6 +82,7 @@ const STOP_WORDS = new Set([
   "team",
   "teams",
   "that",
+  "the",
   "their",
   "them",
   "they",
@@ -88,10 +98,12 @@ const STOP_WORDS = new Set([
   "where",
   "which",
   "while",
+  "will",
   "with",
   "work",
   "working",
   "years",
+  "you",
   "your",
 ]);
 
@@ -111,6 +123,7 @@ function extractJdKeywords(jdText: string): string[] {
     .toLowerCase()
     .replace(/[^a-z0-9+/#.\s-]/g, " ")
     .split(/\s+/)
+    .map((w) => w.replace(/^[.,;:!?()[\]"'+-]+|[.,;:!?()[\]"'+-]+$/g, ""))
     .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
 
   const counts = new Map<string, number>();

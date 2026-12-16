@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -174,7 +175,7 @@ export function DashboardView({
             <span>Active Pipeline</span>
             <Briefcase className="h-4 w-4 text-indigo-400" />
           </div>
-          <div className="mt-2 text-2xl font-semibold text-zinc-100">
+          <div className="mt-2 text-2xl font-semibold tabular-nums text-zinc-100">
             {activePipeline.length}
           </div>
           <p className="mt-1 text-xs text-zinc-500">
@@ -188,7 +189,7 @@ export function DashboardView({
             <span>Tier 1 Focus</span>
             <Target className="h-4 w-4 text-amber-400" />
           </div>
-          <div className="mt-2 text-2xl font-semibold text-zinc-100">
+          <div className="mt-2 text-2xl font-semibold tabular-nums text-zinc-100">
             {tier1Active.length}
           </div>
           <p className="mt-1 text-xs text-zinc-500">
@@ -201,7 +202,7 @@ export function DashboardView({
             <span>Follow-Ups Due</span>
             <Clock className="h-4 w-4 text-rose-400" />
           </div>
-          <div className="mt-2 text-2xl font-semibold text-zinc-100">
+          <div className="mt-2 text-2xl font-semibold tabular-nums text-zinc-100">
             {followUpsDue.length}
           </div>
           <p className="mt-1 text-xs text-zinc-500">
@@ -214,7 +215,7 @@ export function DashboardView({
             <span>Interview Rate</span>
             <TrendingUp className="h-4 w-4 text-emerald-400" />
           </div>
-          <div className="mt-2 text-2xl font-semibold text-zinc-100">
+          <div className="mt-2 text-2xl font-semibold tabular-nums text-zinc-100">
             {interviewRate}%
           </div>
           <p className="mt-1 text-xs text-zinc-500">
@@ -234,7 +235,8 @@ export function DashboardView({
               </h2>
             </div>
             <span className="text-xs text-zinc-500">
-              {followUpsDue.length} items
+              {followUpsDue.length}{" "}
+              {followUpsDue.length === 1 ? "item" : "items"}
             </span>
           </div>
 
@@ -360,16 +362,11 @@ export function DashboardView({
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
-                  <div
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${item.rate}%` }}
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                     className="h-full rounded-full bg-indigo-500"
-                    style={{
-                      width: `${Math.max(
-                        6,
-                        applications.length > 0
-                          ? (item.total / applications.length) * 100
-                          : 0
-                      )}%`,
-                    }}
                   />
                 </div>
               </div>
@@ -423,9 +420,11 @@ export function DashboardView({
                     {stage}
                   </span>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
-                    <div
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${(count / maxStageCount) * 100}%` }}
+                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                       className="h-full rounded-full bg-zinc-400"
-                      style={{ width: `${(count / maxStageCount) * 100}%` }}
                     />
                   </div>
                   <span className="w-5 text-right font-medium text-zinc-200">

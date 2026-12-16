@@ -50,9 +50,58 @@ export interface ResumeEducationItem {
   period: string;
 }
 
+export type ResumeSectionId =
+  | "summary"
+  | "skills"
+  | "languages"
+  | "experience"
+  | "projects"
+  | "education"
+  | "certifications";
+
+export const DEFAULT_SECTION_ORDER: ResumeSectionId[] = [
+  "summary",
+  "skills",
+  "languages",
+  "experience",
+  "projects",
+  "education",
+  "certifications",
+];
+
+export type ResumeTemplate =
+  | "classic"
+  | "openresume"
+  | "modern"
+  | "rendercv"
+  | "sidebar"
+  | "compact";
+export type ResumeFont = "sans" | "serif";
+
+export interface ResumeCustomSection {
+  id: string;
+  title: string;
+  items: string[];
+}
+
+export interface ResumeLayoutConfig {
+  fontSize?: number; // px/pt base: 10..13
+  lineHeight?: number; // 1.3..1.6
+  marginMm?: number; // 10..20
+  boldLeadIn?: boolean;
+}
+
 export interface ResumeDocument {
   id: string;
   name: string; // e.g., "Master Resume", "Enterprise Variant"
+  template?: ResumeTemplate;
+  font?: ResumeFont;
+  accentColor?: string;
+  config?: ResumeLayoutConfig;
+  sectionTitles?: Partial<Record<ResumeSectionId, string>>;
+  customSections?: ResumeCustomSection[];
+  sectionOrder?: string[];
+  hiddenSections?: string[];
   fullName: string;
   headline: string;
   location: string;

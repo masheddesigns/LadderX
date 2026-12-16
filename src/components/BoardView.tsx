@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { STATUS_ORDER, type ApplicationStatus, type JobApplication } from "../types";
 import { ResumeBadge, TierBadge } from "./StatusBadge";
@@ -50,7 +51,11 @@ export function BoardView({
 
             <div className="space-y-2.5">
               {cards.map((app) => (
-                <div
+                <motion.div
+                  layout
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
                   key={app.id}
                   onClick={() => onSelect(app)}
                   className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-950/80 p-3 transition hover:border-zinc-700"
@@ -81,7 +86,7 @@ export function BoardView({
                       </button>
                     )}
                   </div>
-                </div>
+                </motion.div>
               ))}
               {cards.length === 0 && (
                 <div className="rounded-lg border border-dashed border-zinc-800/80 py-6 text-center text-xs text-zinc-600">

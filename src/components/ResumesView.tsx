@@ -1,15 +1,36 @@
 import { useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardPaste,
   Copy,
+  Download,
+  Eye,
+  EyeOff,
   FilePlus2,
   FileUp,
+  Gauge,
+  Link2,
   Printer,
   Trash2,
   X,
+  XCircle,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { createBlankResume } from "../data/seed";
-import type { ResumeDocument } from "../types";
+import {
+  DEFAULT_SECTION_ORDER,
+  type ResumeDocument,
+  type ResumeFont,
+  type ResumeSectionId,
+  type ResumeTemplate,
+} from "../types";
+import { evaluateAtsScore, generateCoverLetter } from "../utils/atsScorer";
 import { extractTextFromFile, parseResumeText } from "../utils/resumeParser";
 import { ResumePreview } from "./ResumePreview";
 
@@ -19,6 +40,91 @@ interface ResumesViewProps {
   onDeleteResume: (id: string) => void;
 }
 
+const ACCENT_PRESETS = [
+  { label: "Blue", hex: "#1d4ed8" },
+  { label: "Indigo", hex: "#3b76e8" },
+  { label: "Slate", hex: "#334155" },
+  { label: "Emerald", hex: "#047857" },
+];
+
+const SECTION_LABELS: Record<ResumeSectionId, string> = {
+  summary: "Summary",
+  skills: "Core Skills",
+  languages: "Languages",
+  experience: "Work Experience",
+  projects: "Projects",
+  education: "Education",
+  certifications: "Certifications",
+};
+
+function InlineLinkAdder({
+  defaultLabel = "Live site",
+  onInsert,
+}: {
+  defaultLabel?: string;
+  onInsert: (markdownLink: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState(defaultLabel);
+  const [url, setUrl] = useState("");
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[11px] text-indigo-300 hover:border-indigo-500/40 hover:bg-indigo-500/10"
+        title="Insert clickable link"
+      >
+        <Link2 className="h-3 w-3" />
+        Add Link
+      </button>
+    );
+  }
+
+  const handleAdd = () => {
+    const cleanUrl = url.trim();
+    if (!cleanUrl) return;
+    const normalized = cleanUrl.startsWith("http") || cleanUrl.startsWith("mailto:")
+      ? cleanUrl
+      : `https://${cleanUrl}`;
+    onInsert(`[${label.trim() || defaultLabel}](${normalized})`);
+    setUrl("");
+    setOpen(false);
+  };
+
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/90 p-2">
+      <input
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+        placeholder="Label (e.g. Live site)"
+        className="w-28 rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-100 focus:border-indigo-500 focus:outline-none"
+      />
+      <input
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        placeholder="https://..."
+        className="min-w-[140px] flex-1 rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-100 focus:border-indigo-500 focus:outline-none"
+      />
+      <button
+        type="button"
+        onClick={handleAdd}
+        className="rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-500"
+      >
+        Insert
+      </button>
+      <button
+        type="button"
+        onClick={() => setOpen(false)}
+        className="rounded px-1.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-200"
+      >
+        Cancel
+      </button>
+    </div>
+  );
+}
+
 export function ResumesView({
   resumes,
   onSaveResume,
@@ -26,17 +132,50 @@ export function ResumesView({
 }: ResumesViewProps) {
   const [selectedId, setSelectedId] = useState<string>(resumes[0]?.id ?? "");
   const [importing, setImporting] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [importError, setImportError] = useState("");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pastedText, setPastedText] = useState("");
-  const [density, setDensity] = useState<"compact" | "standard" | "relaxed">(
-    "standard"
-  );
+  const [zoom, setZoom] = useState(1);
   const [pageCount, setPageCount] = useState(1);
+  const [openAccordion, setOpenAccordion] = useState<string>("header");
+  const [atsOpen, setAtsOpen] = useState(false);
+  const [targetJd, setTargetJd] = useState("");
+  const [coverLetter, setCoverLetter] = useState("");
+  const [copiedCover, setCopiedCover] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const active =
     resumes.find((r) => r.id === selectedId) ?? resumes[0] ?? null;
+
+  const atsEval = active ? evaluateAtsScore(active, targetJd) : null;
+
+  const updateActive = (patch: Partial<ResumeDocument>) => {
+    if (!active) return;
+    onSaveResume({
+      ...active,
+      ...patch,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    });
+  };
+
+  const handleCreate = () => {
+    const created = createBlankResume(`Resume ${resumes.length + 1}`);
+    onSaveResume(created);
+    setSelectedId(created.id);
+  };
+
+  const handleDuplicate = () => {
+    if (!active) return;
+    const copy: ResumeDocument = {
+      ...structuredClone(active),
+      id: `res-${Date.now()}`,
+      name: `${active.name} (Copy)`,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+    onSaveResume(copy);
+    setSelectedId(copy.id);
+  };
 
   const handleImportResumeFile = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -83,31 +222,48 @@ export function ResumesView({
     setPasteOpen(false);
   };
 
-  const updateActive = (patch: Partial<ResumeDocument>) => {
+  const handleDownloadPdf = async () => {
     if (!active) return;
-    onSaveResume({
-      ...active,
-      ...patch,
-      updatedAt: new Date().toISOString().slice(0, 10),
-    });
+    setExportingPdf(true);
+    try {
+      const { downloadResumePdf } = await import("../utils/pdfExport");
+      await downloadResumePdf(active);
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
-  const handleCreate = () => {
-    const created = createBlankResume(`Resume ${resumes.length + 1}`);
-    onSaveResume(created);
-    setSelectedId(created.id);
+  const moveSection = (id: string, dir: -1 | 1) => {
+    if (!active) return;
+    const order = [...(active.sectionOrder ?? DEFAULT_SECTION_ORDER)];
+    const idx = order.indexOf(id);
+    const nextIdx = idx + dir;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= order.length) return;
+    [order[idx], order[nextIdx]] = [order[nextIdx], order[idx]];
+    updateActive({ sectionOrder: order });
   };
 
-  const handleDuplicate = () => {
+  const toggleSectionHidden = (id: string) => {
     if (!active) return;
-    const copy: ResumeDocument = {
-      ...structuredClone(active),
-      id: `res-${Date.now()}`,
-      name: `${active.name} (Copy)`,
-      updatedAt: new Date().toISOString().slice(0, 10),
-    };
-    onSaveResume(copy);
-    setSelectedId(copy.id);
+    const hidden = new Set(active.hiddenSections ?? []);
+    if (hidden.has(id)) hidden.delete(id);
+    else hidden.add(id);
+    updateActive({ hiddenSections: [...hidden] });
+  };
+
+  const handleAddCustomSection = (
+    title = "Awards & Activities",
+    initialItems: string[] = [""]
+  ) => {
+    if (!active) return;
+    const id = `custom-${Date.now()}`;
+    const nextCustom = [
+      ...(active.customSections ?? []),
+      { id, title, items: initialItems },
+    ];
+    const nextOrder = [...(active.sectionOrder ?? DEFAULT_SECTION_ORDER), id];
+    updateActive({ customSections: nextCustom, sectionOrder: nextOrder });
+    setOpenAccordion("custom");
   };
 
   if (!active) {
@@ -125,8 +281,8 @@ export function ResumesView({
             Create or Import Your Resume
           </h2>
           <p className="mx-auto mt-1 max-w-md text-xs text-zinc-400">
-            Import an existing PDF/DOCX resume to extract your details
-            automatically, or start fresh with a Google Docs-style ATS template.
+            Import an existing PDF/DOCX resume to extract your details &amp;
+            links automatically, or start fresh with an ATS-friendly template.
           </p>
           {importError && (
             <p className="mt-3 text-xs text-rose-300">{importError}</p>
@@ -195,7 +351,7 @@ export function ResumesView({
                   onClick={handleParsePasted}
                   className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
                 >
-                  Extract & Create Resume
+                  Extract &amp; Create Resume
                 </button>
               </div>
             </div>
@@ -204,6 +360,85 @@ export function ResumesView({
       </div>
     );
   }
+
+  const sectionOrder = active.sectionOrder ?? DEFAULT_SECTION_ORDER;
+  const hiddenSet = new Set(active.hiddenSections ?? []);
+
+  const moveArrayItem = <T,>(arr: T[], idx: number, dir: -1 | 1): T[] => {
+    const nextIdx = idx + dir;
+    if (nextIdx < 0 || nextIdx >= arr.length) return arr;
+    const copy = [...arr];
+    [copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]];
+    return copy;
+  };
+
+  const AccordionHeader = ({
+    id,
+    title,
+    sectionId,
+  }: {
+    id: string;
+    title: string;
+    sectionId?: ResumeSectionId;
+  }) => {
+    const isOpen = openAccordion === id;
+    const orderIdx = sectionId ? sectionOrder.indexOf(sectionId) : -1;
+    const isHidden = sectionId ? hiddenSet.has(sectionId) : false;
+
+    return (
+      <div className="flex w-full items-center justify-between gap-2 py-2.5">
+        <button
+          type="button"
+          onClick={() => setOpenAccordion(isOpen ? "" : id)}
+          className="flex flex-1 items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-zinc-200 hover:text-white"
+        >
+          {isOpen ? (
+            <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
+          ) : (
+            <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
+          )}
+          <span className={isHidden ? "text-zinc-500 line-through" : ""}>
+            {title}
+          </span>
+        </button>
+
+        {sectionId && orderIdx >= 0 && (
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              disabled={orderIdx === 0}
+              onClick={() => moveSection(sectionId, -1)}
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+              title="Move section up"
+            >
+              <ArrowUp className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={orderIdx === sectionOrder.length - 1}
+              onClick={() => moveSection(sectionId, 1)}
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+              title="Move section down"
+            >
+              <ArrowDown className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleSectionHidden(sectionId)}
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-800"
+              title={isHidden ? "Show section" : "Hide section"}
+            >
+              {isHidden ? (
+                <EyeOff className="h-3.5 w-3.5 text-rose-400" />
+              ) : (
+                <Eye className="h-3.5 w-3.5 text-emerald-400" />
+              )}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -285,21 +520,184 @@ export function ResumesView({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
-        >
-          <Printer className="h-3.5 w-3.5" />
-          Export PDF / Print
-        </button>
+        <div className="flex items-center gap-2">
+          {atsEval && (
+            <button
+              type="button"
+              onClick={() => setAtsOpen((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                atsEval.overallScore >= 85
+                  ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+                  : atsEval.overallScore >= 65
+                    ? "border-amber-500/30 bg-amber-500/15 text-amber-300"
+                    : "border-rose-500/30 bg-rose-500/15 text-rose-300"
+              }`}
+              title="Toggle ATS Rating & JD Matcher"
+            >
+              <Gauge className="h-3.5 w-3.5" />
+              ATS {atsEval.overallScore}/100
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Print
+          </button>
+          <button
+            type="button"
+            disabled={exportingPdf}
+            onClick={handleDownloadPdf}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {exportingPdf ? "Generating..." : "Download PDF"}
+          </button>
+        </div>
       </div>
+
+      {/* ATS Rating & JD Matcher Panel (Resume-Matcher + ATSResume) */}
+      <AnimatePresence>
+      {atsOpen && atsEval && (
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          className="no-print grid grid-cols-1 gap-4 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 lg:grid-cols-12"
+        >
+          <div className="space-y-3 lg:col-span-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  ATS Score: {atsEval.overallScore}/100 ({atsEval.grade})
+                </h3>
+                <p className="text-[11px] text-zinc-400">
+                  Live audit of structure, metrics, and ATS parsing safety
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAtsOpen(false)}
+                className="rounded p-1 text-zinc-400 hover:bg-zinc-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {atsEval.checks.map((chk) => (
+                <div
+                  key={chk.label}
+                  className="flex items-start gap-2 rounded-lg bg-zinc-950/60 px-3 py-2 text-xs"
+                >
+                  {chk.passed ? (
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  ) : (
+                    <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  )}
+                  <div>
+                    <div className="font-medium text-zinc-200">{chk.label}</div>
+                    <div className="text-[11px] text-zinc-400">{chk.detail}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3 lg:col-span-7">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-zinc-200">
+                Match Against Target Job Description (Optional)
+              </label>
+              {atsEval.jdMatchScore !== null && (
+                <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-xs font-semibold text-indigo-300">
+                  JD Keyword Match: {atsEval.jdMatchScore}%
+                </span>
+              )}
+            </div>
+            <textarea
+              rows={3}
+              value={targetJd}
+              onChange={(e) => setTargetJd(e.target.value)}
+              placeholder="Paste a Job Description here to see matched/missing keywords and generate a tailored cover letter..."
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+            />
+            {atsEval.jdMatchScore !== null && (
+              <div className="space-y-2 text-xs">
+                {atsEval.matchedKeywords.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-zinc-400">Matched:</span>
+                    {atsEval.matchedKeywords.map((kw) => (
+                      <span
+                        key={kw}
+                        className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] text-emerald-300"
+                      >
+                        {kw}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {atsEval.missingKeywords.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-zinc-400">Missing:</span>
+                    {atsEval.missingKeywords.map((kw) => (
+                      <span
+                        key={kw}
+                        className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] text-amber-300"
+                      >
+                        {kw}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const draft = generateCoverLetter(active, targetJd);
+                  setCoverLetter(draft);
+                }}
+                className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+              >
+                Generate Tailored Cover Letter
+              </button>
+              {coverLetter && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(coverLetter);
+                    setCopiedCover(true);
+                    setTimeout(() => setCopiedCover(false), 1800);
+                  }}
+                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                >
+                  {copiedCover ? "Copied!" : "Copy Cover Letter"}
+                </button>
+              )}
+            </div>
+            {coverLetter && (
+              <textarea
+                rows={4}
+                value={coverLetter}
+                onChange={(e) => setCoverLetter(e.target.value)}
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2.5 text-xs text-zinc-200 focus:border-indigo-500 focus:outline-none"
+              />
+            )}
+          </div>
+        </motion.div>
+      )}
+      </AnimatePresence>
 
       {/* Editor + Live Preview */}
       <div className="print-block grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Editor */}
-        <div className="no-print space-y-5 rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 lg:col-span-5">
-          <div>
+        {/* Left: Collapsible Accordion Editor */}
+        <div className="no-print divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-900/60 px-5 py-3 lg:col-span-5 lg:self-start">
+          <div className="pb-3 pt-1">
             <label className="mb-1 block text-xs font-medium text-zinc-400">
               Variant Name
             </label>
@@ -311,336 +709,1102 @@ export function ResumesView({
             />
           </div>
 
+          {/* Layout & Style (Reactive Resume style) */}
+          <div>
+            <AccordionHeader id="layout" title="Template, Font & Sections" />
+            {openAccordion === "layout" && (
+              <div className="space-y-3 pb-4">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-400">
+                      Template
+                    </label>
+                    <select
+                      value={active.template ?? "classic"}
+                      onChange={(e) =>
+                        updateActive({
+                          template: e.target.value as ResumeTemplate,
+                        })
+                      }
+                      className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                    >
+                      <option value="classic">Google Docs Classic</option>
+                      <option value="openresume">OpenResume (Top Bar)</option>
+                      <option value="modern">Modern Accent (Reactive)</option>
+                      <option value="rendercv">RenderCV (Centered)</option>
+                      <option value="sidebar">Two-Column Sidebar</option>
+                      <option value="compact">Compact 1-Page</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-400">
+                      Font Family
+                    </label>
+                    <select
+                      value={active.font ?? "sans"}
+                      onChange={(e) =>
+                        updateActive({ font: e.target.value as ResumeFont })
+                      }
+                      className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                    >
+                      <option value="sans">Sans-Serif (Clean)</option>
+                      <option value="serif">Serif (Editorial)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-[11px] text-zinc-400">
+                    Link &amp; Accent Color
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {ACCENT_PRESETS.map((c) => (
+                      <button
+                        key={c.hex}
+                        type="button"
+                        onClick={() => updateActive({ accentColor: c.hex })}
+                        className={`h-6 w-6 rounded-full border-2 transition ${
+                          (active.accentColor || "#1d4ed8") === c.hex
+                            ? "border-white scale-110"
+                            : "border-transparent opacity-70 hover:opacity-100"
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                        title={c.label}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Typography & Page Margin Configuration */}
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-400">
+                      Font ({active.config?.fontSize ?? 11.25}px)
+                    </label>
+                    <input
+                      type="range"
+                      min={9.5}
+                      max={12.5}
+                      step={0.25}
+                      value={active.config?.fontSize ?? 11.25}
+                      onChange={(e) =>
+                        updateActive({
+                          config: {
+                            ...active.config,
+                            fontSize: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="w-full accent-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-400">
+                      Spacing ({active.config?.lineHeight ?? 1.45})
+                    </label>
+                    <input
+                      type="range"
+                      min={1.25}
+                      max={1.65}
+                      step={0.05}
+                      value={active.config?.lineHeight ?? 1.45}
+                      onChange={(e) =>
+                        updateActive({
+                          config: {
+                            ...active.config,
+                            lineHeight: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="w-full accent-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-400">
+                      Margin ({active.config?.marginMm ?? 14}mm)
+                    </label>
+                    <input
+                      type="range"
+                      min={9}
+                      max={20}
+                      step={1}
+                      value={active.config?.marginMm ?? 14}
+                      onChange={(e) =>
+                        updateActive({
+                          config: {
+                            ...active.config,
+                            marginMm: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="w-full accent-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={active.config?.boldLeadIn ?? true}
+                    onChange={(e) =>
+                      updateActive({
+                        config: {
+                          ...active.config,
+                          boldLeadIn: e.target.checked,
+                        },
+                      })
+                    }
+                    className="rounded border-zinc-700 accent-indigo-500"
+                  />
+                  Bold bullet lead-in before “·”
+                </label>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="text-[11px] text-zinc-400">
+                      Section Order, Titles &amp; Visibility
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => handleAddCustomSection()}
+                      className="text-[11px] text-indigo-400 hover:text-indigo-300"
+                    >
+                      + Custom Section
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    {sectionOrder.map((secId, idx) => {
+                      const isHidden = hiddenSet.has(secId);
+                      const customSec = (active.customSections ?? []).find(
+                        (c) => c.id === secId
+                      );
+                      const displayTitle = customSec
+                        ? customSec.title
+                        : active.sectionTitles?.[secId as ResumeSectionId] ??
+                          SECTION_LABELS[secId as ResumeSectionId] ??
+                          secId;
+                      return (
+                        <div
+                          key={secId}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-zinc-950/70 px-2.5 py-1 text-xs"
+                        >
+                          <input
+                            value={displayTitle}
+                            onChange={(e) => {
+                              if (customSec) {
+                                updateActive({
+                                  customSections: (
+                                    active.customSections ?? []
+                                  ).map((c) =>
+                                    c.id === secId
+                                      ? { ...c, title: e.target.value }
+                                      : c
+                                  ),
+                                });
+                              } else {
+                                updateActive({
+                                  sectionTitles: {
+                                    ...active.sectionTitles,
+                                    [secId]: e.target.value,
+                                  },
+                                });
+                              }
+                            }}
+                            className={`min-w-0 flex-1 bg-transparent text-xs focus:outline-none ${
+                              isHidden
+                                ? "text-zinc-500 line-through"
+                                : "text-zinc-200"
+                            }`}
+                          />
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveSection(secId, -1)}
+                              className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+                            >
+                              <ArrowUp className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === sectionOrder.length - 1}
+                              onClick={() => moveSection(secId, 1)}
+                              className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+                            >
+                              <ArrowDown className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleSectionHidden(secId)}
+                              className="rounded p-1 text-zinc-400 hover:bg-zinc-800"
+                              title={isHidden ? "Show section" : "Hide section"}
+                            >
+                              {isHidden ? (
+                                <EyeOff className="h-3 w-3 text-rose-400" />
+                              ) : (
+                                <Eye className="h-3 w-3 text-emerald-400" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Header */}
-          <div className="space-y-3 border-t border-zinc-800 pt-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-300">
-              Header & Contact
-            </h3>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <input
-                value={active.fullName}
-                onChange={(e) => updateActive({ fullName: e.target.value })}
-                placeholder="Full Name"
-                className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-              />
-              <input
-                value={active.headline}
-                onChange={(e) => updateActive({ headline: e.target.value })}
-                placeholder="Role Headline"
-                className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-              />
-              <input
-                value={active.location}
-                onChange={(e) => updateActive({ location: e.target.value })}
-                placeholder="City, Country"
-                className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-              />
-              <input
-                value={active.phone}
-                onChange={(e) => updateActive({ phone: e.target.value })}
-                placeholder="Phone"
-                className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-              />
-              <input
-                value={active.email}
-                onChange={(e) => updateActive({ email: e.target.value })}
-                placeholder="Email"
-                className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-              />
-              <input
-                value={active.portfolioUrl}
-                onChange={(e) => updateActive({ portfolioUrl: e.target.value })}
-                placeholder="Portfolio URL"
-                className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-              />
-              <input
-                value={active.linkedinUrl}
-                onChange={(e) => updateActive({ linkedinUrl: e.target.value })}
-                placeholder="LinkedIn URL"
-                className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-              />
-              <input
-                value={active.githubUrl}
-                onChange={(e) => updateActive({ githubUrl: e.target.value })}
-                placeholder="GitHub URL"
-                className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
+          <div>
+            <AccordionHeader id="header" title="Header & Contact Links" />
+            {openAccordion === "header" && (
+              <div className="grid grid-cols-1 gap-2.5 pb-4 sm:grid-cols-2">
+                <input
+                  value={active.fullName}
+                  onChange={(e) => updateActive({ fullName: e.target.value })}
+                  placeholder="Full Name"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                />
+                <input
+                  value={active.headline}
+                  onChange={(e) => updateActive({ headline: e.target.value })}
+                  placeholder="Role Headline"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                />
+                <input
+                  value={active.location}
+                  onChange={(e) => updateActive({ location: e.target.value })}
+                  placeholder="City, Country"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                />
+                <input
+                  value={active.phone}
+                  onChange={(e) => updateActive({ phone: e.target.value })}
+                  placeholder="Phone"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                />
+                <input
+                  value={active.email}
+                  onChange={(e) => updateActive({ email: e.target.value })}
+                  placeholder="Email"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                />
+                <input
+                  value={active.portfolioUrl}
+                  onChange={(e) =>
+                    updateActive({ portfolioUrl: e.target.value })
+                  }
+                  placeholder="Portfolio URL"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                />
+                <input
+                  value={active.linkedinUrl}
+                  onChange={(e) =>
+                    updateActive({ linkedinUrl: e.target.value })
+                  }
+                  placeholder="LinkedIn URL"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                />
+                <input
+                  value={active.githubUrl}
+                  onChange={(e) => updateActive({ githubUrl: e.target.value })}
+                  placeholder="GitHub URL"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            )}
           </div>
 
           {/* Summary */}
-          <div className="space-y-2 border-t border-zinc-800 pt-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-300">
-              Summary
-            </h3>
-            <textarea
-              rows={3}
-              value={active.summary}
-              onChange={(e) => updateActive({ summary: e.target.value })}
-              placeholder="Concise 2-3 sentence summary tailored to this track..."
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-            />
+          <div>
+            <AccordionHeader id="summary" title="Summary" sectionId="summary" />
+            {openAccordion === "summary" && (
+              <div className="space-y-2 pb-4">
+                <textarea
+                  rows={4}
+                  value={active.summary}
+                  onChange={(e) => updateActive({ summary: e.target.value })}
+                  placeholder="Concise 2-3 sentence summary tailored to this track..."
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                />
+                {active.summary && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => updateActive({ summary: "" })}
+                      className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Clear Summary
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Skills */}
-          <div className="space-y-2.5 border-t border-zinc-800 pt-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-300">
-                Core Skills
-              </h3>
-              <button
-                type="button"
-                onClick={() =>
-                  updateActive({
-                    skills: [
-                      ...active.skills,
-                      { id: `sk-${Date.now()}`, label: "", items: "" },
-                    ],
-                  })
-                }
-                className="text-[11px] text-indigo-400 hover:text-indigo-300"
-              >
-                + Add Skill Row
-              </button>
-            </div>
-            {active.skills.map((sk, i) => (
-              <div key={sk.id} className="space-y-1.5 rounded-lg bg-zinc-950/60 p-2.5">
-                <div className="flex items-center gap-2">
-                  <input
-                    value={sk.label}
-                    onChange={(e) => {
-                      const next = [...active.skills];
-                      next[i] = { ...sk, label: e.target.value };
-                      updateActive({ skills: next });
-                    }}
-                    placeholder="Category (e.g. Product Design)"
-                    className="flex-1 rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-                  />
+          {/* Core Skills */}
+          <div>
+            <AccordionHeader
+              id="skills"
+              title={`Core Skills (${active.skills.length})`}
+              sectionId="skills"
+            />
+            {openAccordion === "skills" && (
+              <div className="space-y-2.5 pb-4">
+                <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() =>
                       updateActive({
-                        skills: active.skills.filter((s) => s.id !== sk.id),
+                        skills: [
+                          ...active.skills,
+                          { id: `sk-${Date.now()}`, label: "", items: "" },
+                        ],
                       })
                     }
-                    className="text-xs text-zinc-500 hover:text-rose-400"
+                    className="text-[11px] text-indigo-400 hover:text-indigo-300"
                   >
-                    Remove
+                    + Add Skill Row
                   </button>
                 </div>
-                <input
-                  value={sk.items}
-                  onChange={(e) => {
-                    const next = [...active.skills];
-                    next[i] = { ...sk, items: e.target.value };
-                    updateActive({ skills: next });
-                  }}
-                  placeholder="Comma-separated skills..."
-                  className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-                />
+                {active.skills.map((sk, i) => (
+                  <div
+                    key={sk.id}
+                    className="space-y-1.5 rounded-lg bg-zinc-950/60 p-2.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={sk.label}
+                        onChange={(e) => {
+                          const next = [...active.skills];
+                          next[i] = { ...sk, label: e.target.value };
+                          updateActive({ skills: next });
+                        }}
+                        placeholder="Category (e.g. Product Design)"
+                        className="flex-1 rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={i === 0}
+                        onClick={() =>
+                          updateActive({
+                            skills: moveArrayItem(active.skills, i, -1),
+                          })
+                        }
+                        className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+                        title="Move up"
+                      >
+                        <ArrowUp className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={i === active.skills.length - 1}
+                        onClick={() =>
+                          updateActive({
+                            skills: moveArrayItem(active.skills, i, 1),
+                          })
+                        }
+                        className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+                        title="Move down"
+                      >
+                        <ArrowDown className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActive({
+                            skills: active.skills.filter(
+                              (s) => s.id !== sk.id
+                            ),
+                          })
+                        }
+                        className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-rose-400"
+                        title="Delete skill row"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <input
+                      value={sk.items}
+                      onChange={(e) => {
+                        const next = [...active.skills];
+                        next[i] = { ...sk, items: e.target.value };
+                        updateActive({ skills: next });
+                      }}
+                      placeholder="Comma-separated skills..."
+                      className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
-            <input
-              value={active.languages}
-              onChange={(e) => updateActive({ languages: e.target.value })}
-              placeholder="Languages (e.g. English (Fluent), Hindi (Native))"
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+            )}
+          </div>
+
+          {/* Languages */}
+          <div>
+            <AccordionHeader
+              id="languages"
+              title="Languages"
+              sectionId="languages"
             />
+            {openAccordion === "languages" && (
+              <div className="space-y-2 pb-4">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={active.languages}
+                    onChange={(e) =>
+                      updateActive({ languages: e.target.value })
+                    }
+                    placeholder="e.g. English (Full Professional), Hindi (Native)"
+                    className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  />
+                  {active.languages && (
+                    <button
+                      type="button"
+                      onClick={() => updateActive({ languages: "" })}
+                      className="rounded p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-rose-400"
+                      title="Clear languages"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Work Experience */}
-          <div className="space-y-3 border-t border-zinc-800 pt-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-300">
-                Work Experience
-              </h3>
-              <button
-                type="button"
-                onClick={() =>
-                  updateActive({
-                    experience: [
-                      ...active.experience,
-                      {
-                        id: `exp-${Date.now()}`,
-                        company: "",
-                        location: "",
-                        role: "",
-                        period: "",
-                        subtitle: "",
-                        bullets: [""],
-                      },
-                    ],
-                  })
-                }
-                className="text-[11px] text-indigo-400 hover:text-indigo-300"
-              >
-                + Add Role
-              </button>
-            </div>
-            {active.experience.map((exp, i) => (
-              <div
-                key={exp.id}
-                className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-950/60 p-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-zinc-400">
-                    Role {i + 1}
+          <div>
+            <AccordionHeader
+              id="experience"
+              title={`Work Experience (${active.experience.length})`}
+              sectionId="experience"
+            />
+            {openAccordion === "experience" && (
+              <div className="space-y-3 pb-4">
+                <div className="flex justify-between items-center">
+                  <span className="text-[11px] text-zinc-500">
+                    Tip: Use [Label](https://...) for inline links
                   </span>
                   <button
                     type="button"
                     onClick={() =>
                       updateActive({
-                        experience: active.experience.filter(
-                          (item) => item.id !== exp.id
-                        ),
+                        experience: [
+                          ...active.experience,
+                          {
+                            id: `exp-${Date.now()}`,
+                            company: "",
+                            location: "",
+                            role: "",
+                            period: "",
+                            subtitle: "",
+                            bullets: [""],
+                          },
+                        ],
                       })
                     }
-                    className="text-[11px] text-zinc-500 hover:text-rose-400"
+                    className="text-[11px] text-indigo-400 hover:text-indigo-300"
                   >
-                    Remove
+                    + Add Role
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    value={exp.company}
-                    onChange={(e) => {
-                      const next = [...active.experience];
-                      next[i] = { ...exp, company: e.target.value };
-                      updateActive({ experience: next });
-                    }}
-                    placeholder="Company"
-                    className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
-                  />
-                  <input
-                    value={exp.location}
-                    onChange={(e) => {
-                      const next = [...active.experience];
-                      next[i] = { ...exp, location: e.target.value };
-                      updateActive({ experience: next });
-                    }}
-                    placeholder="Location"
-                    className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
-                  />
-                  <input
-                    value={exp.role}
-                    onChange={(e) => {
-                      const next = [...active.experience];
-                      next[i] = { ...exp, role: e.target.value };
-                      updateActive({ experience: next });
-                    }}
-                    placeholder="Job Title"
-                    className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
-                  />
-                  <input
-                    value={exp.period}
-                    onChange={(e) => {
-                      const next = [...active.experience];
-                      next[i] = { ...exp, period: e.target.value };
-                      updateActive({ experience: next });
-                    }}
-                    placeholder="Period (e.g. Jul 2022 – Present)"
-                    className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
-                  />
-                </div>
-                <input
-                  value={exp.subtitle}
-                  onChange={(e) => {
-                    const next = [...active.experience];
-                    next[i] = { ...exp, subtitle: e.target.value };
-                    updateActive({ experience: next });
-                  }}
-                  placeholder="Optional 1-line scope summary"
-                  className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
-                />
-                <textarea
-                  rows={4}
-                  value={exp.bullets.join("\n")}
-                  onChange={(e) => {
-                    const next = [...active.experience];
-                    next[i] = {
-                      ...exp,
-                      bullets: e.target.value.split("\n"),
-                    };
-                    updateActive({ experience: next });
-                  }}
-                  placeholder="One bullet per line..."
-                  className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
-                />
+                {active.experience.map((exp, i) => (
+                  <div
+                    key={exp.id}
+                    className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-950/60 p-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-zinc-400">
+                        Role {i + 1}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={i === 0}
+                          onClick={() =>
+                            updateActive({
+                              experience: moveArrayItem(
+                                active.experience,
+                                i,
+                                -1
+                              ),
+                            })
+                          }
+                          className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+                          title="Move role up"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={i === active.experience.length - 1}
+                          onClick={() =>
+                            updateActive({
+                              experience: moveArrayItem(
+                                active.experience,
+                                i,
+                                1
+                              ),
+                            })
+                          }
+                          className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+                          title="Move role down"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActive({
+                              experience: active.experience.filter(
+                                (item) => item.id !== exp.id
+                              ),
+                            })
+                          }
+                          className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-rose-400"
+                          title="Delete role"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={exp.company}
+                        onChange={(e) => {
+                          const next = [...active.experience];
+                          next[i] = { ...exp, company: e.target.value };
+                          updateActive({ experience: next });
+                        }}
+                        placeholder="Company"
+                        className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                      />
+                      <input
+                        value={exp.location}
+                        onChange={(e) => {
+                          const next = [...active.experience];
+                          next[i] = { ...exp, location: e.target.value };
+                          updateActive({ experience: next });
+                        }}
+                        placeholder="Location"
+                        className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                      />
+                      <input
+                        value={exp.role}
+                        onChange={(e) => {
+                          const next = [...active.experience];
+                          next[i] = { ...exp, role: e.target.value };
+                          updateActive({ experience: next });
+                        }}
+                        placeholder="Job Title"
+                        className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                      />
+                      <input
+                        value={exp.period}
+                        onChange={(e) => {
+                          const next = [...active.experience];
+                          next[i] = { ...exp, period: e.target.value };
+                          updateActive({ experience: next });
+                        }}
+                        placeholder="Period (e.g. Jul 2022 – Present)"
+                        className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                      />
+                    </div>
+                    <input
+                      value={exp.subtitle}
+                      onChange={(e) => {
+                        const next = [...active.experience];
+                        next[i] = { ...exp, subtitle: e.target.value };
+                        updateActive({ experience: next });
+                      }}
+                      placeholder="Optional 1-line scope summary"
+                      className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                    />
+                    <textarea
+                      rows={4}
+                      value={exp.bullets.join("\n")}
+                      onChange={(e) => {
+                        const next = [...active.experience];
+                        next[i] = {
+                          ...exp,
+                          bullets: e.target.value.split("\n"),
+                        };
+                        updateActive({ experience: next });
+                      }}
+                      placeholder="One bullet per line..."
+                      className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                    />
+                    <div className="flex justify-end">
+                      <InlineLinkAdder
+                        defaultLabel="Live site"
+                        onInsert={(mdLink) => {
+                          const next = [...active.experience];
+                          const bullets = [...exp.bullets];
+                          const lastIdx = Math.max(0, bullets.length - 1);
+                          const current = bullets[lastIdx] ?? "";
+                          bullets[lastIdx] = current
+                            ? `${current.trim()} (${mdLink})`
+                            : mdLink;
+                          next[i] = { ...exp, bullets };
+                          updateActive({ experience: next });
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
 
-          {/* Education & Certifications */}
-          <div className="space-y-3 border-t border-zinc-800 pt-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-300">
-                Education & Certifications
-              </h3>
-              <button
-                type="button"
-                onClick={() =>
-                  updateActive({
-                    education: [
-                      ...active.education,
-                      {
-                        id: `edu-${Date.now()}`,
-                        degree: "",
-                        school: "",
-                        period: "",
-                      },
-                    ],
-                  })
-                }
-                className="text-[11px] text-indigo-400 hover:text-indigo-300"
-              >
-                + Add Education
-              </button>
-            </div>
-            {active.education.map((edu, i) => (
-              <div key={edu.id} className="grid grid-cols-3 gap-2">
-                <input
-                  value={edu.degree}
-                  onChange={(e) => {
-                    const next = [...active.education];
-                    next[i] = { ...edu, degree: e.target.value };
-                    updateActive({ education: next });
-                  }}
-                  placeholder="Degree"
-                  className="rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
-                />
-                <input
-                  value={edu.school}
-                  onChange={(e) => {
-                    const next = [...active.education];
-                    next[i] = { ...edu, school: e.target.value };
-                    updateActive({ education: next });
-                  }}
-                  placeholder="School"
-                  className="rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
-                />
-                <input
-                  value={edu.period}
-                  onChange={(e) => {
-                    const next = [...active.education];
-                    next[i] = { ...edu, period: e.target.value };
-                    updateActive({ education: next });
-                  }}
-                  placeholder="Years"
-                  className="rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
-                />
-              </div>
-            ))}
-            <textarea
-              rows={2}
-              value={active.certifications.join("\n")}
-              onChange={(e) =>
-                updateActive({
-                  certifications: e.target.value.split("\n"),
-                })
-              }
-              placeholder="Certifications (one per line)..."
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100"
+          {/* Projects */}
+          <div>
+            <AccordionHeader
+              id="projects"
+              title={`Projects (${active.projects.length})`}
+              sectionId="projects"
             />
+            {openAccordion === "projects" && (
+              <div className="space-y-3 pb-4">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateActive({
+                        projects: [
+                          ...active.projects,
+                          {
+                            id: `proj-${Date.now()}`,
+                            name: "",
+                            description: "",
+                            linkLabel: "Live site",
+                            linkUrl: "",
+                          },
+                        ],
+                      })
+                    }
+                    className="text-[11px] text-indigo-400 hover:text-indigo-300"
+                  >
+                    + Add Project
+                  </button>
+                </div>
+                {active.projects.map((proj, i) => (
+                  <div
+                    key={proj.id}
+                    className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-950/60 p-3"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={proj.name}
+                        onChange={(e) => {
+                          const next = [...active.projects];
+                          next[i] = { ...proj, name: e.target.value };
+                          updateActive({ projects: next });
+                        }}
+                        placeholder="Project Name"
+                        className="flex-1 rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActive({
+                            projects: active.projects.filter(
+                              (p) => p.id !== proj.id
+                            ),
+                          })
+                        }
+                        className="text-[11px] text-zinc-500 hover:text-rose-400"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <input
+                      value={proj.description}
+                      onChange={(e) => {
+                        const next = [...active.projects];
+                        next[i] = { ...proj, description: e.target.value };
+                        updateActive({ projects: next });
+                      }}
+                      placeholder="1-line description"
+                      className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={proj.linkLabel}
+                        onChange={(e) => {
+                          const next = [...active.projects];
+                          next[i] = { ...proj, linkLabel: e.target.value };
+                          updateActive({ projects: next });
+                        }}
+                        placeholder="Link Label (e.g. GitHub)"
+                        className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                      />
+                      <input
+                        value={proj.linkUrl}
+                        onChange={(e) => {
+                          const next = [...active.projects];
+                          next[i] = { ...proj, linkUrl: e.target.value };
+                          updateActive({ projects: next });
+                        }}
+                        placeholder="https://..."
+                        className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Education */}
+          <div>
+            <AccordionHeader
+              id="education"
+              title={`Education (${active.education.length})`}
+              sectionId="education"
+            />
+            {openAccordion === "education" && (
+              <div className="space-y-2.5 pb-4">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateActive({
+                        education: [
+                          ...active.education,
+                          {
+                            id: `edu-${Date.now()}`,
+                            degree: "",
+                            school: "",
+                            period: "",
+                          },
+                        ],
+                      })
+                    }
+                    className="text-[11px] text-indigo-400 hover:text-indigo-300"
+                  >
+                    + Add Education
+                  </button>
+                </div>
+                {active.education.map((edu, i) => (
+                  <div
+                    key={edu.id}
+                    className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-950/60 p-2.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-zinc-400">
+                        Education {i + 1}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={i === 0}
+                          onClick={() =>
+                            updateActive({
+                              education: moveArrayItem(active.education, i, -1),
+                            })
+                          }
+                          className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={i === active.education.length - 1}
+                          onClick={() =>
+                            updateActive({
+                              education: moveArrayItem(active.education, i, 1),
+                            })
+                          }
+                          className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActive({
+                              education: active.education.filter(
+                                (item) => item.id !== edu.id
+                              ),
+                            })
+                          }
+                          className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-rose-400"
+                          title="Delete education"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <input
+                        value={edu.degree}
+                        onChange={(e) => {
+                          const next = [...active.education];
+                          next[i] = { ...edu, degree: e.target.value };
+                          updateActive({ education: next });
+                        }}
+                        placeholder="Degree"
+                        className="rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
+                      />
+                      <input
+                        value={edu.school}
+                        onChange={(e) => {
+                          const next = [...active.education];
+                          next[i] = { ...edu, school: e.target.value };
+                          updateActive({ education: next });
+                        }}
+                        placeholder="School"
+                        className="rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
+                      />
+                      <input
+                        value={edu.period}
+                        onChange={(e) => {
+                          const next = [...active.education];
+                          next[i] = { ...edu, period: e.target.value };
+                          updateActive({ education: next });
+                        }}
+                        placeholder="Years"
+                        className="rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Certifications */}
+          <div>
+            <AccordionHeader
+              id="certifications"
+              title={`Certifications (${active.certifications.filter((c) => c.trim()).length})`}
+              sectionId="certifications"
+            />
+            {openAccordion === "certifications" && (
+              <div className="space-y-2 pb-4">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateActive({
+                        certifications: [...active.certifications, ""],
+                      })
+                    }
+                    className="text-[11px] text-indigo-400 hover:text-indigo-300"
+                  >
+                    + Add Certification
+                  </button>
+                </div>
+                {active.certifications.map((cert, i) => (
+                  <div key={i} className="space-y-1">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        value={cert}
+                        onChange={(e) => {
+                          const next = [...active.certifications];
+                          next[i] = e.target.value;
+                          updateActive({ certifications: next });
+                        }}
+                        placeholder="Certification · Issuer · Year"
+                        className="flex-1 rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                      />
+                      <button
+                        type="button"
+                        disabled={i === 0}
+                        onClick={() =>
+                          updateActive({
+                            certifications: moveArrayItem(
+                              active.certifications,
+                              i,
+                              -1
+                            ),
+                          })
+                        }
+                        className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={i === active.certifications.length - 1}
+                        onClick={() =>
+                          updateActive({
+                            certifications: moveArrayItem(
+                              active.certifications,
+                              i,
+                              1
+                            ),
+                          })
+                        }
+                        className="rounded p-1 text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActive({
+                            certifications: active.certifications.filter(
+                              (_, idx) => idx !== i
+                            ),
+                          })
+                        }
+                        className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-rose-400"
+                        title="Delete certification"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <div className="flex justify-end">
+                      <InlineLinkAdder
+                        defaultLabel="Credential"
+                        onInsert={(mdLink) => {
+                          const next = [...active.certifications];
+                          const current = next[i] ?? "";
+                          next[i] = current.trim()
+                            ? `${current.trim()} · ${mdLink}`
+                            : mdLink;
+                          updateActive({ certifications: next });
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Custom Sections */}
+          <div>
+            <AccordionHeader
+              id="custom"
+              title={`Custom Sections (${(active.customSections ?? []).length})`}
+            />
+            {openAccordion === "custom" && (
+              <div className="space-y-3 pb-4">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    {
+                      title: "Awards & Honors",
+                      items: [
+                        "Award Name · Issuing Organization · 2025",
+                      ],
+                    },
+                    {
+                      title: "Publications",
+                      items: [
+                        "Paper or Article Title · Publisher/Conference · 2025 · [Read](https://...)",
+                      ],
+                    },
+                    {
+                      title: "Volunteer & Leadership",
+                      items: [
+                        "Organization · Role (2024–Present) · Key contribution",
+                      ],
+                    },
+                    {
+                      title: "Interests",
+                      items: ["Design Systems · Open Source · Typography"],
+                    },
+                    {
+                      title: "References",
+                      items: ["Available upon request"],
+                    },
+                  ].map((preset) => (
+                    <button
+                      key={preset.title}
+                      type="button"
+                      onClick={() =>
+                        handleAddCustomSection(preset.title, preset.items)
+                      }
+                      className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-indigo-300 hover:border-indigo-500/40 hover:bg-indigo-500/10"
+                    >
+                      + {preset.title}
+                    </button>
+                  ))}
+                </div>
+                {(active.customSections ?? []).map((cs) => (
+                  <div
+                    key={cs.id}
+                    className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-950/60 p-3"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={cs.title}
+                        onChange={(e) =>
+                          updateActive({
+                            customSections: (active.customSections ?? []).map(
+                              (item) =>
+                                item.id === cs.id
+                                  ? { ...item, title: e.target.value }
+                                  : item
+                            ),
+                          })
+                        }
+                        placeholder="Section Title (e.g. Awards, Publications)"
+                        className="flex-1 rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActive({
+                            customSections: (
+                              active.customSections ?? []
+                            ).filter((item) => item.id !== cs.id),
+                            sectionOrder: (
+                              active.sectionOrder ?? DEFAULT_SECTION_ORDER
+                            ).filter((id) => id !== cs.id),
+                          })
+                        }
+                        className="text-[11px] text-zinc-500 hover:text-rose-400"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={cs.items.join("\n")}
+                      onChange={(e) =>
+                        updateActive({
+                          customSections: (active.customSections ?? []).map(
+                            (item) =>
+                              item.id === cs.id
+                                ? { ...item, items: e.target.value.split("\n") }
+                                : item
+                          ),
+                        })
+                      }
+                      placeholder="One bullet per line..."
+                      className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
+                    />
+                    <div className="flex justify-end">
+                      <InlineLinkAdder
+                        defaultLabel="Link"
+                        onInsert={(mdLink) => {
+                          updateActive({
+                            customSections: (active.customSections ?? []).map(
+                              (item) => {
+                                if (item.id !== cs.id) return item;
+                                const items = [...item.items];
+                                const lastIdx = Math.max(0, items.length - 1);
+                                const curr = items[lastIdx] ?? "";
+                                items[lastIdx] = curr.trim()
+                                  ? `${curr.trim()} · ${mdLink}`
+                                  : mdLink;
+                                return { ...item, items };
+                              }
+                            ),
+                          });
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -650,27 +1814,43 @@ export function ResumesView({
             <span className="font-medium text-zinc-200">
               A4 Preview · {pageCount} {pageCount === 1 ? "Page" : "Pages"}
             </span>
-            <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
-              {(["compact", "standard", "relaxed"] as const).map((mode) => (
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
                 <button
-                  key={mode}
                   type="button"
-                  onClick={() => setDensity(mode)}
-                  className={`rounded-md px-2 py-0.5 text-[10px] font-medium capitalize transition ${
-                    density === mode
-                      ? "bg-indigo-600 text-white"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
+                  onClick={() =>
+                    setZoom((z) => Math.max(0.7, Number((z - 0.1).toFixed(1))))
+                  }
+                  className="rounded p-1 text-zinc-400 hover:text-white"
+                  title="Zoom out"
                 >
-                  {mode}
+                  <ZoomOut className="h-3.5 w-3.5" />
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setZoom(1)}
+                  className="px-2 text-[10px] font-medium text-zinc-300 hover:text-white"
+                  title="Reset zoom"
+                >
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setZoom((z) => Math.min(1.2, Number((z + 0.1).toFixed(1))))
+                  }
+                  className="rounded p-1 text-zinc-400 hover:text-white"
+                  title="Zoom in"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
           <ResumePreview
             resume={active}
-            density={density}
+            zoom={zoom}
             onPageCountChange={setPageCount}
           />
         </div>
@@ -711,7 +1891,7 @@ export function ResumesView({
                 onClick={handleParsePasted}
                 className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
               >
-                Extract & Create Resume
+                Extract &amp; Create Resume
               </button>
             </div>
           </div>
