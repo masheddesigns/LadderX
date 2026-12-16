@@ -1,7 +1,16 @@
-import { useState } from "react";
-import { Copy, FilePlus2, Printer, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  ClipboardPaste,
+  Copy,
+  FilePlus2,
+  FileUp,
+  Printer,
+  Trash2,
+  X,
+} from "lucide-react";
 import { createBlankResume } from "../data/seed";
 import type { ResumeDocument } from "../types";
+import { extractTextFromFile, parseResumeText } from "../utils/resumeParser";
 
 interface ResumesViewProps {
   resumes: ResumeDocument[];
@@ -15,6 +24,52 @@ export function ResumesView({
   onDeleteResume,
 }: ResumesViewProps) {
   const [selectedId, setSelectedId] = useState<string>(resumes[0]?.id ?? "");
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pastedText, setPastedText] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleImportResumeFile = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImporting(true);
+    setImportError("");
+    try {
+      const rawText = await extractTextFromFile(file);
+      if (!rawText.trim()) {
+        setImportError(
+          "Could not extract text from this file (it may be a scanned image PDF). Try Paste Text instead."
+        );
+      } else {
+        const baseName = file.name.replace(/\.(pdf|docx|txt|md)$/i, "");
+        const parsed = parseResumeText(rawText, baseName || "Imported Resume");
+        onSaveResume(parsed);
+        setSelectedId(parsed.id);
+      }
+    } catch {
+      setImportError(
+        "Failed to read this file. Try a .pdf, .docx, .txt, or Paste Text."
+      );
+    } finally {
+      setImporting(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleParsePasted = () => {
+    if (!pastedText.trim()) return;
+    const parsed = parseResumeText(
+      pastedText,
+      `Imported Resume ${resumes.length + 1}`
+    );
+    onSaveResume(parsed);
+    setSelectedId(parsed.id);
+    setPastedText("");
+    setPasteOpen(false);
+  };
 
   const active =
     resumes.find((r) => r.id === selectedId) ?? resumes[0] ?? null;
@@ -48,28 +103,115 @@ export function ResumesView({
 
   if (!active) {
     return (
-      <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/50 p-10 text-center">
-        <h2 className="text-base font-semibold text-zinc-100">
-          Create Your First Resume
-        </h2>
-        <p className="mx-auto mt-1 max-w-md text-xs text-zinc-400">
-          Build clean, ATS-friendly Google Docs-style resume variants, edit any
-          section live, and export to PDF.
-        </p>
-        <button
-          type="button"
-          onClick={handleCreate}
-          className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500"
-        >
-          <FilePlus2 className="h-4 w-4" />
-          New Resume
-        </button>
+      <div className="space-y-4">
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".pdf,.docx,.txt,.md"
+          onChange={handleImportResumeFile}
+          className="hidden"
+        />
+        <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/50 p-10 text-center">
+          <h2 className="text-base font-semibold text-zinc-100">
+            Create or Import Your Resume
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-xs text-zinc-400">
+            Import an existing PDF/DOCX resume to extract your details
+            automatically, or start fresh with a Google Docs-style ATS template.
+          </p>
+          {importError && (
+            <p className="mt-3 text-xs text-rose-300">{importError}</p>
+          )}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              disabled={importing}
+              onClick={() => fileRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            >
+              <FileUp className="h-4 w-4" />
+              {importing ? "Reading..." : "Import Old Resume (.pdf / .docx)"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPasteOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+            >
+              <ClipboardPaste className="h-4 w-4" />
+              Paste Resume Text
+            </button>
+            <button
+              type="button"
+              onClick={handleCreate}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-2 text-xs font-medium text-zinc-300 hover:border-zinc-700"
+            >
+              <FilePlus2 className="h-4 w-4" />
+              Start Blank
+            </button>
+          </div>
+        </div>
+
+        {pasteOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-lg rounded-xl border border-zinc-800 bg-zinc-950 p-5 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  Paste Old Resume Text
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setPasteOpen(false)}
+                  className="rounded p-1 text-zinc-400 hover:bg-zinc-800"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <textarea
+                rows={10}
+                value={pastedText}
+                onChange={(e) => setPastedText(e.target.value)}
+                placeholder="Paste your resume text from Google Docs, Word, or PDF..."
+                className="mt-3 w-full rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+              />
+              <div className="mt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPasteOpen(false)}
+                  className="rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleParsePasted}
+                  className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                >
+                  Extract & Create Resume
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".pdf,.docx,.txt,.md"
+        onChange={handleImportResumeFile}
+        className="hidden"
+      />
+
+      {importError && (
+        <div className="no-print rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-300">
+          {importError}
+        </div>
+      )}
+
       {/* Toolbar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -84,6 +226,23 @@ export function ResumesView({
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            disabled={importing}
+            onClick={() => fileRef.current?.click()}
+            className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1.5 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25 disabled:opacity-50"
+          >
+            <FileUp className="h-3.5 w-3.5" />
+            {importing ? "Reading..." : "Import PDF/DOCX"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPasteOpen(true)}
+            className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 hover:border-zinc-700"
+          >
+            <ClipboardPaste className="h-3.5 w-3.5" />
+            Paste
+          </button>
           <button
             type="button"
             onClick={handleCreate}
@@ -668,6 +827,48 @@ export function ResumesView({
           </div>
         </div>
       </div>
+
+      {pasteOpen && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-xl border border-zinc-800 bg-zinc-950 p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-zinc-100">
+                Paste Old Resume Text
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPasteOpen(false)}
+                className="rounded p-1 text-zinc-400 hover:bg-zinc-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <textarea
+              rows={10}
+              value={pastedText}
+              onChange={(e) => setPastedText(e.target.value)}
+              placeholder="Paste your resume text from Google Docs, Word, or PDF..."
+              className="mt-3 w-full rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+            />
+            <div className="mt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPasteOpen(false)}
+                className="rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleParsePasted}
+                className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+              >
+                Extract & Create Resume
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
