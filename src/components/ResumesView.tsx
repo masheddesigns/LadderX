@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   ClipboardPaste,
   Copy,
@@ -11,6 +11,7 @@ import {
 import { createBlankResume } from "../data/seed";
 import type { ResumeDocument } from "../types";
 import { extractTextFromFile, parseResumeText } from "../utils/resumeParser";
+import { ResumePreview } from "./ResumePreview";
 
 interface ResumesViewProps {
   resumes: ResumeDocument[];
@@ -33,25 +34,9 @@ export function ResumesView({
   );
   const [pageCount, setPageCount] = useState(1);
   const fileRef = useRef<HTMLInputElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
-
-  const A4_HEIGHT_PX = 1123;
 
   const active =
     resumes.find((r) => r.id === selectedId) ?? resumes[0] ?? null;
-
-  useEffect(() => {
-    const el = sheetRef.current;
-    if (!el) return;
-    const updatePages = () => {
-      const h = el.scrollHeight;
-      setPageCount(Math.max(1, Math.ceil(h / A4_HEIGHT_PX)));
-    };
-    updatePages();
-    const observer = new ResizeObserver(updatePages);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [active?.id, density, active]);
 
   const handleImportResumeFile = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -655,15 +640,12 @@ export function ResumesView({
           </div>
         </div>
 
-        {/* Right: Live Google Docs-Style A4 Resume Sheet */}
+        {/* Right: Live Google Docs-Style Multi-Page A4 Preview */}
         <div className="print-block lg:col-span-7">
-          <div className="no-print mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-            <div className="flex items-center gap-2">
-              <span className="font-medium text-zinc-200">
-                A4 Preview · {pageCount} {pageCount === 1 ? "Page" : "Pages"}
-              </span>
-              <span className="text-zinc-500">· Uncheck “Headers and footers” in Print</span>
-            </div>
+          <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+            <span className="font-medium text-zinc-200">
+              A4 Preview · {pageCount} {pageCount === 1 ? "Page" : "Pages"}
+            </span>
             <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
               {(["compact", "standard", "relaxed"] as const).map((mode) => (
                 <button
@@ -682,262 +664,11 @@ export function ResumesView({
             </div>
           </div>
 
-          <div
-            ref={sheetRef}
-            style={{
-              minHeight: `${pageCount * A4_HEIGHT_PX}px`,
-            }}
-            className={`print-only-sheet relative mx-auto w-full max-w-[794px] rounded-md bg-white text-neutral-900 shadow-2xl ring-1 ring-black/10 ${
-              density === "compact"
-                ? "px-10 py-8 text-[10.5px] leading-[1.42]"
-                : density === "relaxed"
-                  ? "px-12 py-11 text-[12px] leading-[1.52]"
-                  : "px-11 py-10 text-[11.25px] leading-[1.46]"
-            }`}
-          >
-            {/* Google Docs-style A4 Page Break Dividers on Screen */}
-            {Array.from({ length: Math.max(0, pageCount - 1) }).map((_, idx) => {
-              const topPx = (idx + 1) * A4_HEIGHT_PX;
-              return (
-                <div
-                  key={idx}
-                  aria-hidden="true"
-                  style={{ top: `${topPx}px` }}
-                  className="no-print pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-indigo-400/60"
-                >
-                  <span className="absolute right-2 -top-2.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-700 shadow-xs ring-1 ring-indigo-200">
-                    Page {idx + 2} (A4)
-                  </span>
-                </div>
-              );
-            })}
-            {/* Repeating 14mm Print Margin Wrapper (keeps Page 1, 2, 3+ aligned with zero browser headers/footers) */}
-            <table className="w-full border-collapse">
-              <thead className="hidden print:table-header-group">
-                <tr>
-                  <td className="h-[14mm]" />
-                </tr>
-              </thead>
-              <tfoot className="hidden print:table-footer-group">
-                <tr>
-                  <td className="h-[14mm]" />
-                </tr>
-              </tfoot>
-              <tbody>
-                <tr>
-                  <td className="align-top print:px-[15mm]">
-            {/* Header */}
-            <header className="pb-1">
-              <h1 className="text-[22px] font-bold tracking-tight text-neutral-950 uppercase leading-tight">
-                {active.fullName || "YOUR NAME"}
-              </h1>
-              {active.headline && (
-                <p className="mt-0.5 text-[12px] font-medium text-neutral-700">
-                  {active.headline}
-                </p>
-              )}
-              <div className="mt-1.5 flex flex-wrap items-center gap-y-0.5 text-[11px] text-neutral-600">
-                {[
-                  active.location ? { label: active.location, href: "" } : null,
-                  active.phone ? { label: active.phone, href: "" } : null,
-                  active.email ? { label: active.email, href: `mailto:${active.email}` } : null,
-                  active.portfolioUrl ? { label: "Portfolio", href: active.portfolioUrl } : null,
-                  active.linkedinUrl ? { label: "LinkedIn", href: active.linkedinUrl } : null,
-                  active.githubUrl ? { label: "GitHub", href: active.githubUrl } : null,
-                ]
-                  .filter((x): x is { label: string; href: string } => Boolean(x))
-                  .map((item, idx) => (
-                    <span key={idx} className="inline-flex items-center">
-                      {idx > 0 && <span className="mx-1.5 text-neutral-400">·</span>}
-                      {item.href ? (
-                        <a
-                          href={item.href}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-blue-700 underline decoration-blue-700/40 underline-offset-2"
-                        >
-                          {item.label}
-                        </a>
-                      ) : (
-                        <span>{item.label}</span>
-                      )}
-                    </span>
-                  ))}
-              </div>
-            </header>
-
-            {/* Summary */}
-            {active.summary && (
-              <section className="mt-4">
-                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
-                  Summary
-                </h2>
-                <p className="mt-1.5 text-neutral-800">{active.summary}</p>
-              </section>
-            )}
-
-            {/* Core Skills */}
-            {active.skills.some((s) => s.label || s.items) && (
-              <section className="mt-4">
-                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
-                  Core Skills
-                </h2>
-                <div className="mt-1.5 space-y-1 text-neutral-800">
-                  {active.skills
-                    .filter((s) => s.label || s.items)
-                    .map((s) => (
-                      <p key={s.id}>
-                        {s.label && (
-                          <span className="font-semibold text-neutral-950">
-                            {s.label}:{" "}
-                          </span>
-                        )}
-                        {s.items}
-                      </p>
-                    ))}
-                </div>
-              </section>
-            )}
-
-            {/* Languages */}
-            {active.languages && (
-              <section className="mt-4">
-                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
-                  Languages
-                </h2>
-                <p className="mt-1.5 text-neutral-800">{active.languages}</p>
-              </section>
-            )}
-
-            {/* Work Experience */}
-            {active.experience.some((e) => e.company || e.role) && (
-              <section className="mt-4">
-                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
-                  Work Experience
-                </h2>
-                <div className="mt-2 space-y-3">
-                  {active.experience
-                    .filter((e) => e.company || e.role)
-                    .map((exp) => (
-                      <div key={exp.id}>
-                        <div className="print-keep-heading">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-[12px] font-bold text-neutral-950">
-                              {exp.company}
-                            </span>
-                            {exp.location && (
-                              <span className="shrink-0 text-[11px] text-neutral-500">
-                                {exp.location}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="font-semibold text-neutral-900">
-                              {exp.role}
-                            </span>
-                            {exp.period && (
-                              <span className="shrink-0 tabular-nums text-[11px] text-neutral-500">
-                                {exp.period}
-                              </span>
-                            )}
-                          </div>
-                          {exp.subtitle && (
-                            <p className="mt-0.5 text-[11px] italic text-neutral-600">
-                              {exp.subtitle}
-                            </p>
-                          )}
-                        </div>
-                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-neutral-800 marker:text-neutral-500">
-                          {exp.bullets
-                            .filter((b) => b.trim())
-                            .map((b, idx) => (
-                              <li key={idx} className="print-avoid-break">
-                                {b}
-                              </li>
-                            ))}
-                        </ul>
-                      </div>
-                    ))}
-                </div>
-              </section>
-            )}
-
-            {/* Projects */}
-            {active.projects.some((p) => p.name || p.description) && (
-              <section className="print-avoid-break mt-4">
-                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
-                  {active.projectsHeader || "Projects"}
-                </h2>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-neutral-800 marker:text-neutral-500">
-                  {active.projects
-                    .filter((p) => p.name || p.description)
-                    .map((proj) => (
-                      <li key={proj.id}>
-                        <span className="font-semibold text-neutral-950">
-                          {proj.name}
-                        </span>
-                        {proj.description ? ` · ${proj.description}` : ""}
-                        {proj.linkUrl && (
-                          <>
-                            {" "}
-                            <a
-                              href={proj.linkUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-blue-700 underline decoration-blue-700/40 underline-offset-2"
-                            >
-                              ({proj.linkLabel || "Link"})
-                            </a>
-                          </>
-                        )}
-                      </li>
-                    ))}
-                </ul>
-              </section>
-            )}
-
-            {/* Education */}
-            {active.education.some((e) => e.degree || e.school) && (
-              <section className="print-avoid-break mt-4">
-                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
-                  Education
-                </h2>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-neutral-800 marker:text-neutral-500">
-                  {active.education
-                    .filter((e) => e.degree || e.school)
-                    .map((edu) => (
-                      <li key={edu.id}>
-                        <span className="font-semibold text-neutral-950">
-                          {edu.degree}
-                        </span>
-                        {edu.school ? ` · ${edu.school}` : ""}
-                        {edu.period ? ` · ${edu.period}` : ""}
-                      </li>
-                    ))}
-                </ul>
-              </section>
-            )}
-
-            {/* Certifications */}
-            {active.certifications.some((c) => c.trim()) && (
-              <section className="print-avoid-break mt-4">
-                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
-                  Certifications
-                </h2>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-neutral-800 marker:text-neutral-500">
-                  {active.certifications
-                    .filter((c) => c.trim())
-                    .map((cert, idx) => (
-                      <li key={idx}>{cert}</li>
-                    ))}
-                </ul>
-              </section>
-            )}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <ResumePreview
+            resume={active}
+            density={density}
+            onPageCountChange={setPageCount}
+          />
         </div>
       </div>
 

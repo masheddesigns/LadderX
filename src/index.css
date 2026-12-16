@@ -54,27 +54,28 @@
     max-width: 100% !important;
   }
 
-  .print-only-sheet {
+  .print-pages-stack {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-a4-page {
     box-shadow: none !important;
     border: none !important;
     outline: none !important;
     border-radius: 0 !important;
-    padding: 0 !important;
     margin: 0 !important;
-    width: 100% !important;
+    width: 210mm !important;
+    height: 297mm !important;
     max-width: 100% !important;
-    min-height: 0 !important;
-    background: #ffffff !important;
-    overflow: visible !important;
+    overflow: hidden !important;
+    break-after: page;
+    page-break-after: always;
   }
 
-  .print-keep-heading {
-    break-after: avoid;
-    page-break-after: avoid;
-  }
-
-  .print-avoid-break {
-    break-inside: avoid;
-    page-break-inside: avoid;
+  .print-a4-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
   }
 }
