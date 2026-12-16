@@ -563,84 +563,88 @@ export function ResumesView({
 
       {/* Toolbar */}
       <div className="no-print flex flex-col gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={active.id}
-            onChange={(e) => setSelectedId(e.target.value)}
-            className="min-h-[38px] flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-indigo-500 focus:outline-none sm:min-h-0 sm:flex-none"
-          >
-            {resumes.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-          <motion.span
-            key={justSaved ? "saved-flash" : "saved-idle"}
-            initial={justSaved ? { scale: 0.92, opacity: 0.7 } : false}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.2 }}
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-              justSaved
-                ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-300"
-                : "border-zinc-800 bg-zinc-950 text-zinc-400"
-            }`}
-          >
-            <CheckCircle2
-              className={`h-3 w-3 ${
-                justSaved ? "text-emerald-300" : "text-emerald-400/70"
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex items-center gap-2">
+            <select
+              value={active.id}
+              onChange={(e) => setSelectedId(e.target.value)}
+              className="min-h-[38px] min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-indigo-500 focus:outline-none sm:min-h-0 sm:flex-none"
+            >
+              {resumes.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+            <motion.span
+              key={justSaved ? "saved-flash" : "saved-idle"}
+              initial={justSaved ? { scale: 0.92, opacity: 0.7 } : false}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.2 }}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                justSaved
+                  ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-300"
+                  : "border-zinc-800 bg-zinc-950 text-zinc-400"
               }`}
-            />
-            {justSaved ? "Saved" : "Auto-saved"}
-          </motion.span>
-          <button
-            type="button"
-            disabled={importing}
-            onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1.5 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25 disabled:opacity-50"
-          >
-            <FileUp className="h-3.5 w-3.5" />
-            {importing ? "Reading..." : "Import PDF/DOCX"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setPasteOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 hover:border-zinc-700"
-          >
-            <ClipboardPaste className="h-3.5 w-3.5" />
-            Paste
-          </button>
-          <button
-            type="button"
-            onClick={handleCreate}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 hover:border-zinc-700"
-          >
-            <FilePlus2 className="h-3.5 w-3.5" />
-            New
-          </button>
-          <button
-            type="button"
-            onClick={handleDuplicate}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 hover:border-zinc-700"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            Duplicate
-          </button>
-          {resumes.length > 1 && (
+            >
+              <CheckCircle2
+                className={`h-3 w-3 ${
+                  justSaved ? "text-emerald-300" : "text-emerald-400/70"
+                }`}
+              />
+              {justSaved ? "Saved" : "Auto-saved"}
+            </motion.span>
+          </div>
+          <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm(`Delete "${active.name}"?`)) {
-                  const next = resumes.find((r) => r.id !== active.id);
-                  onDeleteResume(active.id);
-                  if (next) setSelectedId(next.id);
-                }
-              }}
-              className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300 hover:bg-rose-500/20"
+              disabled={importing}
+              onClick={() => fileRef.current?.click()}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1.5 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25 disabled:opacity-50"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <FileUp className="h-3.5 w-3.5" />
+              {importing ? "Reading..." : "Import PDF/DOCX"}
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => setPasteOpen(true)}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 hover:border-zinc-700"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5" />
+              Paste
+            </button>
+            <button
+              type="button"
+              onClick={handleCreate}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 hover:border-zinc-700"
+            >
+              <FilePlus2 className="h-3.5 w-3.5" />
+              New
+            </button>
+            <button
+              type="button"
+              onClick={handleDuplicate}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 hover:border-zinc-700"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              Duplicate
+            </button>
+            {resumes.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm(`Delete "${active.name}"?`)) {
+                    const next = resumes.find((r) => r.id !== active.id);
+                    onDeleteResume(active.id);
+                    if (next) setSelectedId(next.id);
+                  }
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300 hover:bg-rose-500/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -673,7 +677,7 @@ export function ResumesView({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 sm:min-h-0"
+            className="hidden min-h-[38px] items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 sm:inline-flex sm:min-h-0"
           >
             <Printer className="h-3.5 w-3.5" />
             Print
@@ -825,8 +829,8 @@ export function ResumesView({
       )}
       </AnimatePresence>
 
-      {/* Mobile Edit / Preview Switcher */}
-      <div className="no-print grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/80 p-1 lg:hidden">
+      {/* Mobile Edit / Preview Switcher (Sticky for instant switching) */}
+      <div className="no-print sticky top-[61px] z-20 grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 shadow-md backdrop-blur-md lg:hidden">
         {(
           [
             { id: "edit", label: "Edit Resume" },

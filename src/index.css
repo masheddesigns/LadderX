@@ -20,16 +20,36 @@
 }
 
 @layer base {
+  html,
+  body {
+    overscroll-behavior-y: contain;
+  }
+
   body {
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-tap-highlight-color: transparent;
   }
 
+  header,
+  nav,
+  button {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
   button,
   a,
   select {
     touch-action: manipulation;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 
   /* Prevent iOS Safari auto-zoom on focused form controls (< 16px) */

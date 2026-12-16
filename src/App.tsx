@@ -431,7 +431,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
     <div className="print-root min-h-[100dvh] overflow-x-clip bg-zinc-950 text-zinc-100">
-      <header className="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+      <header className="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-6 md:py-4">
           <div className="flex min-w-0 items-center gap-3">
             <img
@@ -786,6 +786,8 @@ export default function App() {
               else void handleGoogleSignIn();
             }}
             onSignOut={handleGoogleSignOut}
+            onImportBackup={() => fileInputRef.current?.click()}
+            onExportBackup={handleExportBackup}
             onClearAll={handleClearAll}
             onOpenPrivacy={() => setPrivacyOpen(true)}
             onOpenTerms={() => setTermsOpen(true)}

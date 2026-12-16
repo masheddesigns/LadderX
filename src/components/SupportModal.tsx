@@ -5,6 +5,7 @@ import {
   Check,
   Cloud,
   Copy,
+  Download,
   ExternalLink,
   Github,
   LogOut,
@@ -14,6 +15,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import pkg from "../../package.json";
@@ -33,6 +35,8 @@ interface SupportModalProps {
   onSignIn: () => void;
   onSyncNow: () => void;
   onSignOut: () => void;
+  onImportBackup: () => void;
+  onExportBackup: () => void;
   onClearAll: () => void;
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
@@ -54,6 +58,8 @@ export function SupportModal({
   onSignIn,
   onSyncNow,
   onSignOut,
+  onImportBackup,
+  onExportBackup,
   onClearAll,
   onOpenPrivacy,
   onOpenTerms,
@@ -287,29 +293,49 @@ export function SupportModal({
           )}
         </div>
 
-        {/* Local Storage Snapshot */}
-        <div className="mt-4 flex items-center justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5 text-xs text-zinc-300">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span className="truncate tabular-nums">
-              Local: <strong>{counts.resumes}</strong> resumes ·{" "}
-              <strong>{counts.applications}</strong> apps ·{" "}
-              <strong>{counts.watchlist}</strong> targets
-            </span>
+        {/* Local Storage Snapshot & Mobile Data Controls */}
+        <div className="mt-4 space-y-2.5 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3.5 text-xs text-zinc-300">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span className="truncate tabular-nums">
+                Local: <strong>{counts.resumes}</strong> resumes ·{" "}
+                <strong>{counts.applications}</strong> apps ·{" "}
+                <strong>{counts.watchlist}</strong> targets
+              </span>
+            </div>
+            {(counts.resumes > 0 ||
+              counts.applications > 0 ||
+              counts.watchlist > 0) && (
+              <button
+                type="button"
+                onClick={onClearAll}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] font-medium text-rose-300 hover:bg-rose-500/20"
+                title="Delete all resumes, applications, and targets"
+              >
+                <Trash2 className="h-3 w-3" />
+                Delete All
+              </button>
+            )}
           </div>
-          {(counts.resumes > 0 ||
-            counts.applications > 0 ||
-            counts.watchlist > 0) && (
+          <div className="flex items-center gap-2 border-t border-zinc-800/80 pt-2.5 sm:hidden">
             <button
               type="button"
-              onClick={onClearAll}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] font-medium text-rose-300 hover:bg-rose-500/20"
-              title="Delete all resumes, applications, and targets"
+              onClick={onImportBackup}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-zinc-700"
             >
-              <Trash2 className="h-3 w-3" />
-              Delete All
+              <Upload className="h-3.5 w-3.5" />
+              Import CSV/JSON
             </button>
-          )}
+            <button
+              type="button"
+              onClick={onExportBackup}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-zinc-700"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export Backup
+            </button>
+          </div>
         </div>
 
         {/* Action Links */}
