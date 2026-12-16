@@ -666,6 +666,35 @@ export default function App() {
                   setIsCreating(true);
                 }}
                 onOpenResumes={() => setTab("resumes")}
+                onAddSkillToResume={(resumeId, skill) => {
+                  const target = resumes.find((r) => r.id === resumeId);
+                  if (!target) return;
+                  const formatted = skill.charAt(0).toUpperCase() + skill.slice(1);
+                  const nextSkills =
+                    target.skills.length > 0
+                      ? target.skills.map((grp, i) =>
+                          i === 0
+                            ? {
+                                ...grp,
+                                items: grp.items.trim()
+                                  ? `${grp.items.trim()}, ${formatted}`
+                                  : formatted,
+                              }
+                            : grp
+                        )
+                      : [
+                          {
+                            id: `sk-${Date.now()}`,
+                            label: "Core Skills",
+                            items: formatted,
+                          },
+                        ];
+                  handleSaveResume({
+                    ...target,
+                    skills: nextSkills,
+                    updatedAt: new Date().toISOString().slice(0, 10),
+                  });
+                }}
                 onNavigate={(t) => setTab(t)}
                 onLoadDemo={handleLoadDemo}
               />

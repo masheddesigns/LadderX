@@ -1,13 +1,17 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowUpRight,
   Award,
   Briefcase,
+  Check,
   CheckCircle2,
+  Circle,
   Clock,
   Compass,
   FileText,
+  Pencil,
   Plus,
   Sparkles,
   Target,
@@ -31,6 +35,7 @@ interface DashboardViewProps {
   onQuickAction: (app: JobApplication) => void;
   onNewApplication: () => void;
   onOpenResumes: () => void;
+  onAddSkillToResume?: (resumeId: string, skill: string) => void;
   onNavigate?: (tab: "resumes" | "table" | "board" | "watchlist") => void;
   onLoadDemo: () => void;
 }
@@ -52,10 +57,37 @@ export function DashboardView({
   onQuickAction,
   onNewApplication,
   onOpenResumes,
+  onAddSkillToResume,
   onNavigate,
   onLoadDemo,
 }: DashboardViewProps) {
-  const career = buildCareerLadderInsight(resumes, applications);
+  const [targetRole, setTargetRole] = useState<string>(() => {
+    try {
+      return localStorage.getItem("ladderx_target_role") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [editingTarget, setEditingTarget] = useState(false);
+  const [targetDraft, setTargetDraft] = useState(targetRole);
+  const [addedSkillMsg, setAddedSkillMsg] = useState("");
+
+  const career = buildCareerLadderInsight(resumes, applications, targetRole);
+  const [selectedStage, setSelectedStage] = useState<number | null>(null);
+  const activeStage = career.stages[selectedStage ?? career.stageIndex] ?? career.stages[0];
+
+  const saveTargetRole = (next: string) => {
+    const cleaned = next.trim();
+    setTargetRole(cleaned);
+    setTargetDraft(cleaned);
+    setEditingTarget(false);
+    try {
+      if (cleaned) localStorage.setItem("ladderx_target_role", cleaned);
+      else localStorage.removeItem("ladderx_target_role");
+    } catch {
+      // ignore storage errors
+    }
+  };
   if (applications.length === 0) {
     return (
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center sm:p-12">
@@ -490,6 +522,42 @@ export function DashboardView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            {editingTarget ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  saveTargetRole(targetDraft);
+                }}
+                className="inline-flex items-center gap-1"
+              >
+                <input
+                  autoFocus
+                  value={targetDraft}
+                  onChange={(e) => setTargetDraft(e.target.value)}
+                  placeholder="e.g. Senior Product Designer"
+                  className="w-44 rounded-lg border border-indigo-500/60 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
+                >
+                  Save
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetDraft(targetRole);
+                  setEditingTarget(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-1.5 font-medium text-zinc-300 hover:border-zinc-700 hover:text-white"
+                title="Set your target next role"
+              >
+                <Pencil className="h-3 w-3 text-indigo-400" />
+                {targetRole ? `Goal: ${targetRole}` : "Set Target Role"}
+              </button>
+            )}
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-1.5 font-medium text-zinc-200">
               <Award className="h-3.5 w-3.5 text-amber-400" />
               Readiness: {career.readinessScore}/100
@@ -502,34 +570,88 @@ export function DashboardView({
           </div>
         </div>
 
-        {/* 4-Stage Ladder Progress */}
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {[
-            "1. Foundation",
-            "2. Interview-Ready",
-            "3. High-Leverage",
-            "4. Offer & Comp",
-          ].map((label, idx) => {
-            const reached = idx <= career.stageIndex;
-            const current = idx === career.stageIndex;
+        {/* Readiness Breakdown Mini-Bars */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5 rounded-lg border border-zinc-800/80 bg-zinc-950/50 p-3 sm:grid-cols-4">
+          {career.breakdown.map((b) => {
+            const pct = Math.round((b.score / b.max) * 100);
             return (
-              <div
-                key={label}
-                className={`rounded-lg border px-3 py-2 text-xs transition ${
-                  current
-                    ? "border-indigo-500/60 bg-indigo-500/15 font-semibold text-indigo-200"
-                    : reached
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                      : "border-zinc-800 bg-zinc-950/50 text-zinc-500"
-                }`}
-              >
-                {label}
+              <div key={b.label} className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-zinc-400">{b.label}</span>
+                  <span className="font-medium tabular-nums text-zinc-200">
+                    {b.score}/{b.max}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    style={{ width: `${pct}%` }}
+                    className="h-full rounded-full bg-indigo-400 transition-all"
+                  />
+                </div>
               </div>
             );
           })}
         </div>
 
-        {/* Strengths & Skill Gaps from JDs */}
+        {/* Interactive 4-Stage Ladder Progress */}
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {career.stages.map((st) => {
+            const reached = st.index <= career.stageIndex;
+            const current = st.index === career.stageIndex;
+            const selected = activeStage.index === st.index;
+            return (
+              <button
+                key={st.shortLabel}
+                type="button"
+                onClick={() => setSelectedStage(st.index)}
+                className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
+                  selected
+                    ? "border-indigo-400 bg-indigo-500/20 font-semibold text-indigo-100 ring-1 ring-indigo-400/40"
+                    : current
+                      ? "border-indigo-500/60 bg-indigo-500/15 font-semibold text-indigo-200"
+                      : reached
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:border-emerald-500/50"
+                        : "border-zinc-800 bg-zinc-950/50 text-zinc-400 hover:border-zinc-700"
+                }`}
+              >
+                {st.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Selected Stage Unlock Checklist */}
+        <div className="mt-2.5 rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-zinc-200">
+              {activeStage.fullLabel} Checklist
+            </span>
+            <span className="text-[11px] text-indigo-300">
+              {activeStage.incomeTip}
+            </span>
+          </div>
+          <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+            {activeStage.checklist.map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center gap-1.5 text-[11px]"
+              >
+                {item.done ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                ) : (
+                  <Circle className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
+                )}
+                <span
+                  className={item.done ? "text-zinc-200" : "text-zinc-400"}
+                >
+                  {item.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Strengths & 1-Click Skill Gaps from JDs */}
         {(career.matchedStrengths.length > 0 ||
           career.topSkillGaps.length > 0 ||
           career.topRoles.length > 0) && (
@@ -554,17 +676,38 @@ export function DashboardView({
 
             {career.topSkillGaps.length > 0 && (
               <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-3">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">
-                  JD Skill Gaps to Unlock Higher Comp
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">
+                    JD Skill Gaps (Tap to Add to Resume)
+                  </span>
+                  {addedSkillMsg && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300">
+                      <Check className="h-3 w-3" />
+                      {addedSkillMsg}
+                    </span>
+                  )}
+                </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {career.topSkillGaps.map((kw) => (
-                    <span
+                    <button
                       key={kw}
-                      className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-300"
+                      type="button"
+                      onClick={() => {
+                        if (career.primaryResumeId && onAddSkillToResume) {
+                          onAddSkillToResume(career.primaryResumeId, kw);
+                          setAddedSkillMsg(
+                            `Added "${kw}" to ${career.primaryResumeName || "Resume"}`
+                          );
+                          window.setTimeout(() => setAddedSkillMsg(""), 2200);
+                        } else {
+                          onOpenResumes();
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300 transition hover:border-amber-400/60 hover:bg-amber-500/20"
+                      title={`Add "${kw}" to ${career.primaryResumeName || "your resume"}`}
                     >
                       + {kw}
-                    </span>
+                    </button>
                   ))}
                 </div>
               </div>

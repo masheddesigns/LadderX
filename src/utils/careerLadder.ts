@@ -10,17 +10,35 @@ export interface CareerGrowthAction {
   ctaLabel: string;
 }
 
+export interface CareerStageDetail {
+  index: number;
+  shortLabel: string;
+  fullLabel: string;
+  incomeTip: string;
+  checklist: { label: string; done: boolean }[];
+}
+
+export interface ReadinessBreakdownItem {
+  label: string;
+  score: number;
+  max: number;
+}
+
 export interface CareerLadderInsight {
   stageIndex: number; // 0..3
   stageLabel: string;
   nextMilestone: string;
   readinessScore: number;
   bestAtsScore: number | null;
+  primaryResumeId: string | null;
+  primaryResumeName: string | null;
   experienceBullets: number;
   quantifiedBullets: number;
   topRoles: string[];
   topSkillGaps: string[];
   matchedStrengths: string[];
+  breakdown: ReadinessBreakdownItem[];
+  stages: CareerStageDetail[];
   actions: CareerGrowthAction[];
 }
 
@@ -56,7 +74,8 @@ function tokenizeKeywords(text: string): string[] {
 
 export function buildCareerLadderInsight(
   resumes: ResumeDocument[],
-  applications: JobApplication[]
+  applications: JobApplication[],
+  targetRole = ""
 ): CareerLadderInsight {
   const atsEvals = resumes.map((r) => ({
     resume: r,
@@ -96,8 +115,9 @@ export function buildCareerLadderInsight(
     }
   }
 
+  const jdCountWithNotes = applications.filter((a) => a.jdNotes.trim()).length;
   const sortedJdKeywords = [...jdFreq.entries()]
-    .filter(([, count]) => count >= (applications.filter((a) => a.jdNotes.trim()).length > 1 ? 2 : 1))
+    .filter(([, count]) => count >= (jdCountWithNotes > 1 ? 2 : 1))
     .sort((a, b) => b[1] - a[1]);
 
   const topSkillGaps = sortedJdKeywords
@@ -129,14 +149,21 @@ export function buildCareerLadderInsight(
   const referrals = applications.filter((a) => a.source === "Referral").length;
   const tier1Count = applications.filter((a) => a.tier === "Tier 1").length;
 
-  let readinessScore = 0;
-  if (bestAtsScore !== null) {
-    readinessScore += Math.round(bestAtsScore * 0.55);
-  }
-  readinessScore += Math.min(20, allBullets.length * 2);
-  readinessScore += Math.min(15, quantifiedBullets * 3);
-  readinessScore += Math.min(10, interviews * 4 + offers * 10);
-  readinessScore = Math.max(0, Math.min(100, readinessScore));
+  const atsPoints = bestAtsScore !== null ? Math.round(bestAtsScore * 0.55) : 0;
+  const expPoints = Math.min(20, allBullets.length * 2);
+  const impactPoints = Math.min(15, quantifiedBullets * 3);
+  const momentumPoints = Math.min(10, interviews * 4 + offers * 10);
+  const readinessScore = Math.max(
+    0,
+    Math.min(100, atsPoints + expPoints + impactPoints + momentumPoints)
+  );
+
+  const breakdown: ReadinessBreakdownItem[] = [
+    { label: "ATS Quality", score: atsPoints, max: 55 },
+    { label: "Experience Depth", score: expPoints, max: 20 },
+    { label: "Quantified Impact", score: impactPoints, max: 15 },
+    { label: "Interview Momentum", score: momentumPoints, max: 10 },
+  ];
 
   let stageIndex = 0;
   let stageLabel = "Stage 1 · Foundation";
@@ -144,16 +171,69 @@ export function buildCareerLadderInsight(
   if (offers > 0 || (readinessScore >= 82 && interviews >= 2)) {
     stageIndex = 3;
     stageLabel = "Stage 4 · Offer & Income Growth";
-    nextMilestone = "Compare offers, negotiate total comp, and target senior scope";
-  } else if (interviews > 0 || (bestAtsScore !== null && bestAtsScore >= 80 && tier1Count >= 3)) {
+    nextMilestone = targetRole.trim()
+      ? `Compare offers & negotiate ${targetRole.trim()} total compensation`
+      : "Compare offers, negotiate total comp, and target senior scope";
+  } else if (
+    interviews > 0 ||
+    (bestAtsScore !== null && bestAtsScore >= 80 && tier1Count >= 3)
+  ) {
     stageIndex = 2;
     stageLabel = "Stage 3 · High-Leverage Specialist";
-    nextMilestone = "Convert active screens to finals via tailored outreach & referrals";
+    nextMilestone =
+      "Convert active screens to finals via tailored outreach & referrals";
   } else if (resumes.length > 0 && (bestAtsScore ?? 0) >= 60) {
     stageIndex = 1;
     stageLabel = "Stage 2 · Interview-Ready";
     nextMilestone = "Close JD keyword gaps & push ATS score above 80/100";
   }
+
+  const stages: CareerStageDetail[] = [
+    {
+      index: 0,
+      shortLabel: "1. Foundation",
+      fullLabel: "Stage 1 · Foundation",
+      incomeTip: "A clean baseline resume + portfolio link prevents instant ATS rejections.",
+      checklist: [
+        { label: "Create or import at least 1 resume", done: resumes.length > 0 },
+        { label: "Add 5+ experience bullets", done: allBullets.length >= 5 },
+        { label: "Log your first 3 target applications", done: applications.length >= 3 },
+      ],
+    },
+    {
+      index: 1,
+      shortLabel: "2. Interview-Ready",
+      fullLabel: "Stage 2 · Interview-Ready",
+      incomeTip: "Quantified results (%, $, users) qualify you for higher salary bands.",
+      checklist: [
+        { label: "Reach 80+ ATS score", done: (bestAtsScore ?? 0) >= 80 },
+        { label: "Quantify 3+ bullets with numbers", done: quantifiedBullets >= 3 },
+        { label: "Save 2+ Job Descriptions for matching", done: jdCountWithNotes >= 2 },
+      ],
+    },
+    {
+      index: 2,
+      shortLabel: "3. High-Leverage",
+      fullLabel: "Stage 3 · High-Leverage Specialist",
+      incomeTip: "Referrals and Tier 1 tailored outreach convert 3–5× better than cold applies.",
+      checklist: [
+        { label: "Log 3+ Tier 1 high-fit roles", done: tier1Count >= 3 },
+        { label: "Land 1+ Interview / Screen", done: interviews >= 1 },
+        { label: "Use 1+ Referral or direct outreach", done: referrals >= 1 },
+      ],
+    },
+    {
+      index: 3,
+      shortLabel: "4. Offer & Comp",
+      fullLabel: "Stage 4 · Offer & Income Growth",
+      incomeTip: "Multiple active finals give you real leverage to negotiate base + equity.",
+      checklist: [
+        { label: "Reach 82+ overall Readiness", done: readinessScore >= 82 },
+        { label: "Convert 2+ interviews in pipeline", done: interviews >= 2 },
+        { label: "Receive 1+ Offer", done: offers >= 1 },
+      ],
+    },
+  ];
 
   const actions: CareerGrowthAction[] = [];
 
@@ -187,7 +267,7 @@ export function buildCareerLadderInsight(
       title: `Bridge high-demand JD gaps: ${topSkillGaps.slice(0, 3).join(", ")}`,
       impact: "High Income Impact",
       detail:
-        "These keywords appear repeatedly in your saved job descriptions but are missing from your resume. Add real projects or experience using them to qualify for higher-tier roles.",
+        "These keywords appear repeatedly in your saved job descriptions but are missing from your resume. Tap any amber chip above to add it to your resume skills.",
       targetTab: "resumes",
       ctaLabel: "Update Skills",
     });
@@ -196,7 +276,9 @@ export function buildCareerLadderInsight(
   if (applications.length > 0 && referrals === 0) {
     actions.push({
       id: "referral-leverage",
-      title: "Add Referrals & Direct Outreach for Tier 1 roles",
+      title: targetRole.trim()
+        ? `Target ${targetRole.trim()} via Referrals & Direct Outreach`
+        : "Add Referrals & Direct Outreach for Tier 1 roles",
       impact: "High Income Impact",
       detail:
         "Referrals and direct hiring-manager outreach convert at 3–5× higher rates than cold portal applies and unlock stronger negotiation leverage.",
@@ -233,11 +315,15 @@ export function buildCareerLadderInsight(
     nextMilestone,
     readinessScore,
     bestAtsScore,
+    primaryResumeId: primary?.resume.id ?? null,
+    primaryResumeName: primary?.resume.name ?? null,
     experienceBullets: allBullets.length,
     quantifiedBullets,
     topRoles,
     topSkillGaps,
     matchedStrengths,
+    breakdown,
+    stages,
     actions: actions.slice(0, 3),
   };
 }
