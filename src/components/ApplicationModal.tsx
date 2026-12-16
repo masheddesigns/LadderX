@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Check, Copy, Sparkles, Trash2, X } from "lucide-react";
 import {
+  ALL_JOB_SOURCE_VALUES,
+  JOB_SOURCE_GROUPS,
+} from "../data/jobSources";
+import {
   STATUS_ORDER,
   type ApplicationSource,
   type ApplicationStatus,
@@ -222,14 +226,7 @@ export function ApplicationModal({
                 Source
               </label>
               {(() => {
-                const presets = [
-                  "LinkedIn",
-                  "Company Site",
-                  "Referral",
-                  "Wellfound",
-                  "Indeed",
-                ];
-                const isOther = !presets.includes(form.source);
+                const isOther = !ALL_JOB_SOURCE_VALUES.includes(form.source);
                 return (
                   <div className="space-y-2">
                     <select
@@ -242,12 +239,16 @@ export function ApplicationModal({
                       }
                       className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
                     >
-                      <option value="LinkedIn">LinkedIn</option>
-                      <option value="Company Site">Company Site</option>
-                      <option value="Referral">Referral</option>
-                      <option value="Wellfound">Wellfound</option>
-                      <option value="Indeed">Indeed</option>
-                      <option value="Other">Other</option>
+                      {JOB_SOURCE_GROUPS.map((group) => (
+                        <optgroup key={group.region} label={group.region}>
+                          {group.options.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.value}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                      <option value="Other">Other (Custom)</option>
                     </select>
                     {isOther && (
                       <input

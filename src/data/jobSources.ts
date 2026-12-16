@@ -1,0 +1,102 @@
+import type { ApplicationSource } from "../types";
+
+export interface JobSourceOption {
+  value: ApplicationSource;
+  keywords: string[];
+}
+
+export interface JobSourceGroup {
+  region: string;
+  options: JobSourceOption[];
+}
+
+export const JOB_SOURCE_GROUPS: JobSourceGroup[] = [
+  {
+    region: "General / Global",
+    options: [
+      { value: "LinkedIn", keywords: ["linkedin"] },
+      { value: "Company Site", keywords: ["company site", "careers", "greenhouse", "lever", "ashby", "workday"] },
+      { value: "Referral", keywords: ["refer"] },
+      { value: "Wellfound", keywords: ["wellfound", "angel.co", "angellist"] },
+      { value: "Indeed", keywords: ["indeed"] },
+      { value: "Glassdoor", keywords: ["glassdoor"] },
+      { value: "Y Combinator", keywords: ["ycombinator", "workatastartup", "yc"] },
+    ],
+  },
+  {
+    region: "India",
+    options: [
+      { value: "Naukri", keywords: ["naukri.com", "naukri"] },
+      { value: "Foundit", keywords: ["foundit", "monsterindia"] },
+      { value: "Instahyre", keywords: ["instahyre"] },
+      { value: "Cutshort", keywords: ["cutshort"] },
+      { value: "Hirist", keywords: ["hirist"] },
+      { value: "Shine", keywords: ["shine.com", "shine"] },
+      { value: "Apna", keywords: ["apna.co", "apna"] },
+      { value: "Internshala", keywords: ["internshala"] },
+    ],
+  },
+  {
+    region: "United States (US)",
+    options: [
+      { value: "Dice", keywords: ["dice.com", "dice"] },
+      { value: "Built In", keywords: ["builtin.com", "built in", "builtin"] },
+      { value: "ZipRecruiter", keywords: ["ziprecruiter"] },
+      { value: "Monster", keywords: ["monster.com", "monster"] },
+      { value: "SimplyHired", keywords: ["simplyhired"] },
+      { value: "Hired", keywords: ["hired.com", "hired"] },
+    ],
+  },
+  {
+    region: "United Kingdom (UK)",
+    options: [
+      { value: "Reed", keywords: ["reed.co.uk", "reed"] },
+      { value: "Totaljobs", keywords: ["totaljobs"] },
+      { value: "CV-Library", keywords: ["cv-library", "cvlibrary"] },
+      { value: "Otta", keywords: ["otta.com", "otta", "welcometothejungle"] },
+      { value: "Cord", keywords: ["cord.co", "cord"] },
+    ],
+  },
+  {
+    region: "UAE / Middle East",
+    options: [
+      { value: "Naukrigulf", keywords: ["naukrigulf"] },
+      { value: "Bayt", keywords: ["bayt.com", "bayt"] },
+      { value: "GulfTalent", keywords: ["gulftalent"] },
+      { value: "Dubizzle", keywords: ["dubizzle"] },
+      { value: "Laimoon", keywords: ["laimoon"] },
+      { value: "GrabJobs", keywords: ["grabjobs"] },
+    ],
+  },
+];
+
+export const ALL_JOB_SOURCE_VALUES: string[] = JOB_SOURCE_GROUPS.flatMap((g) =>
+  g.options.map((o) => o.value)
+);
+
+/** Ordered so more specific domains (e.g. naukrigulf) match before shorter ones (naukri). */
+const MATCH_ORDER: JobSourceOption[] = [
+  ...JOB_SOURCE_GROUPS.flatMap((g) => g.options),
+].sort((a, b) => {
+  const maxA = Math.max(...a.keywords.map((k) => k.length));
+  const maxB = Math.max(...b.keywords.map((k) => k.length));
+  return maxB - maxA;
+});
+
+export function inferJobSource(
+  rawSource: string,
+  rawUrl: string
+): ApplicationSource {
+  const combined = `${rawSource} ${rawUrl}`.toLowerCase();
+  for (const opt of MATCH_ORDER) {
+    if (opt.keywords.some((kw) => combined.includes(kw))) {
+      return opt.value;
+    }
+  }
+  const trimmed = rawSource.trim();
+  if (trimmed && trimmed.toLowerCase() !== "other") {
+    return trimmed as ApplicationSource;
+  }
+  if (rawUrl.trim().startsWith("http")) return "Company Site";
+  return "Other";
+}

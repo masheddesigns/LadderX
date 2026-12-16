@@ -1,5 +1,5 @@
+import { inferJobSource } from "../data/jobSources";
 import type {
-  ApplicationSource,
   ApplicationStatus,
   ApplicationTier,
   JobApplication,
@@ -53,15 +53,8 @@ function normalizeStatus(raw: string): ApplicationStatus {
   return "Applied";
 }
 
-function inferSource(rawSource: string, rawUrl: string): ApplicationSource {
-  const combined = `${rawSource} ${rawUrl}`.toLowerCase();
-  if (combined.includes("refer")) return "Referral";
-  if (combined.includes("wellfound") || combined.includes("angel"))
-    return "Wellfound";
-  if (combined.includes("indeed")) return "Indeed";
-  if (combined.includes("linkedin")) return "LinkedIn";
-  if (rawUrl.startsWith("http")) return "Company Site";
-  return "Other";
+function inferSource(rawSource: string, rawUrl: string): JobApplication["source"] {
+  return inferJobSource(rawSource, rawUrl);
 }
 
 export function importApplicationsCsv(
@@ -84,7 +77,15 @@ export function importApplicationsCsv(
   const statusIdx = idx(["status"]);
   const dateIdx = idx(["date applied", "date"]);
   const urlIdx = idx(["application url", "url", "link"]);
-  const sourceIdx = idx(["source", "channel"]);
+  const sourceIdx = idx([
+    "source",
+    "channel",
+    "platform",
+    "portal",
+    "site",
+    "website",
+    "board",
+  ]);
   const contactIdx = idx(["contact person"]);
   const emailIdx = idx(["contact email", "email"]);
   const tierIdx = idx(["tier", "priority"]);
