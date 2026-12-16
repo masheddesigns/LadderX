@@ -1,8 +1,14 @@
 # LadderX
 
+[![Live App](https://img.shields.io/badge/Live_App-ladderx.vercel.app-4f46e5?style=flat-square)](https://ladderx.vercel.app/)
+[![React](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![PWA Ready](https://img.shields.io/badge/PWA-Installable-10b981?style=flat-square)](https://ladderx.vercel.app/)
+
 **Live App:** [ladderx.vercel.app](https://ladderx.vercel.app/)
 
-A fast, mobile-first **ATS Resume Builder, JD Matcher, and Job Application Tracker** built with React, TypeScript, Vite, Tailwind CSS, Framer Motion, and `@react-pdf/renderer`. Designed for any job seeker (engineers, designers, product managers, analysts, operations) to create tailored resumes, check ATS scores, and run an organized job search—100% locally in the browser.
+A fast, mobile-first **ATS Resume Builder, PDF/DOCX Resume Parser, JD Keyword Matcher, and Job Application Tracker** built with React, TypeScript, Vite, Tailwind CSS, Framer Motion, and `@react-pdf/renderer`. Designed for any job seeker (engineers, designers, product managers, analysts, operations) to create tailored resumes, check ATS scores, sync privately with Google Drive, and run an organized job search—100% client-side with zero third-party tracking.
 
 ---
 
@@ -25,9 +31,13 @@ A fast, mobile-first **ATS Resume Builder, JD Matcher, and Job Application Track
 
 ### 3. Job Application Tracker, Dashboard & Watchlist
 - **Executive Dashboard:** Live KPIs (`Active Pipeline`, `Tier 1 Focus`, `Follow-Ups Due`, `Interview Rate`), **Action Queue**, **Resume Performance**, **Channel Breakdown**, and **Pipeline Stages**.
-- **Applications Table & Kanban Board:** Search, filter (`Tier`, `Resume`, `Status`), inline status updates, slide-over detail drawer with **Score JD vs Resume (`1–5`)** and **Generate & Copy Outreach**, and Kanban stage progression.
+- **Applications Table & Kanban Board:** Search, filter (`Tier`, `Resume`, `Status`), inline status updates, custom **Other** application source input, slide-over detail drawer (mobile bottom sheet) with **Score JD vs Resume (`1–5`)** and **Generate & Copy Outreach**, and snap-scrolling Kanban stage progression.
 - **Target Companies Watchlist:** Track direct company career pages, 7-day check reminders, and 1-click **Log Apply**.
-- **Mobile-First PWA & Backups:** Installable on iOS/Android with a bottom navigation bar, mobile **Edit / A4 Preview** switcher, full `.json` backup/restore, and Notion-compatible `.csv` import/export.
+
+### 4. Private Google Drive Sync, Auto-Save & Mobile-First PWA
+- **Google Sign-In & Drive Cloud Sync:** Optional OAuth sign-in syncs resumes, applications, and watchlist privately to your own Google Drive (`drive.appdata` hidden app folder) across desktop and mobile.
+- **Instant Auto-Save & Spring Animations:** All resume edits auto-save locally with a sticky editor status bar (`Saved changes` / `All changes auto-saved`) and Framer Motion transitions (`prefers-reduced-motion` aware).
+- **Mobile-First PWA & Settings:** Installable on iOS/Android with a sliding bottom navigation bar, mobile **Edit / A4 Preview** switcher, persistent field labels, editable app version badge, one-tap **Delete All**, full `.json` backup/restore, Notion-compatible `.csv` import/export, and built-in **Privacy Policy** (`/privacy`) & **Terms** (`/terms`).
 
 ---
 
@@ -50,18 +60,23 @@ ladderX/
     ├── utils/
     │   ├── atsScorer.ts            # Universal ATS rating, bigram JD matcher & cover letter
     │   ├── csv.ts                  # Notion CSV importer & CSV exporter
+    │   ├── googleDriveSync.ts      # Google OAuth & private Drive appDataFolder sync
     │   ├── jdScorer.ts             # Application JD fit scorer (1-5)
     │   ├── outreach.ts             # Tailored recruiter outreach generator
     │   ├── pdfExport.tsx           # @react-pdf/renderer multi-page A4 vector PDF export
     │   └── resumeParser.ts         # PDF/DOCX text & coordinate-matched link extractor
     └── components/
-        ├── ApplicationModal.tsx    # Animated slide-over drawer, JD scorer & outreach copy
-        ├── BoardView.tsx           # Kanban pipeline board
-        ├── DashboardView.tsx       # KPIs, follow-ups due, resume & source analytics
+        ├── ApplicationModal.tsx    # Bottom-sheet/slide-over drawer, custom Source & JD scorer
+        ├── BoardView.tsx           # Snap-scrolling Kanban pipeline board
+        ├── DashboardView.tsx       # Animated KPIs, follow-ups due, resume & source analytics
+        ├── GoogleIcon.tsx          # Official multi-color Google G icon
+        ├── PrivacyModal.tsx        # In-app Privacy Policy (/privacy)
         ├── ResumePreview.tsx       # Live auto-scaled multi-page A4 preview
-        ├── ResumesView.tsx         # Resume builder, ATS panel, ⌘K links & mobile switcher
+        ├── ResumesView.tsx         # Resume builder, ATS panel, ⌘K links & sticky auto-save
         ├── StatusBadge.tsx         # Status, Tier, and Resume badges
+        ├── SupportModal.tsx        # Settings/About, Google Drive sync, version edit & Delete All
         ├── TableView.tsx           # Searchable table & mobile card list
+        ├── TermsModal.tsx          # In-app Terms of Service (/terms)
         └── WatchlistView.tsx       # Target companies watchlist & weekly check tracker
 ```
 
@@ -78,4 +93,10 @@ bun run dev   # or npm run dev
 
 # Type-check and build for production
 bun run build # or npm run build
+```
+
+### Optional: Enable Google Drive Cloud Sync Locally
+Create a `.env` file (or set in Vercel Environment Variables) with your Google OAuth Web Client ID:
+```bash
+VITE_GOOGLE_CLIENT_ID=your-google-oauth-client-id.apps.googleusercontent.com
 ```
