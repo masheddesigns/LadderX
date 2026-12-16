@@ -29,6 +29,12 @@
   @page {
     size: A4 portrait;
     margin: 14mm 15mm;
+    @top-left { content: none; }
+    @top-center { content: none; }
+    @top-right { content: none; }
+    @bottom-left { content: none; }
+    @bottom-center { content: none; }
+    @bottom-right { content: none; }
   }
 
   html,
@@ -55,6 +61,7 @@
   .print-only-sheet {
     box-shadow: none !important;
     border: none !important;
+    outline: none !important;
     border-radius: 0 !important;
     padding: 0 !important;
     margin: 0 !important;

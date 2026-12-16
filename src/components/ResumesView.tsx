@@ -687,12 +687,12 @@ export function ResumesView({
             style={{
               minHeight: `${pageCount * A4_HEIGHT_PX}px`,
             }}
-            className={`print-only-sheet relative mx-auto w-full max-w-[794px] rounded-xl border border-zinc-800 bg-white text-neutral-900 shadow-2xl ${
+            className={`print-only-sheet relative mx-auto w-full max-w-[794px] rounded-md bg-white text-neutral-900 shadow-2xl ring-1 ring-black/10 ${
               density === "compact"
-                ? "p-7 text-[10.5px] sm:p-9"
+                ? "px-10 py-8 text-[10.5px] leading-[1.42]"
                 : density === "relaxed"
-                  ? "p-9 text-[12px] sm:p-12"
-                  : "p-8 text-[11.5px] sm:p-11"
+                  ? "px-12 py-11 text-[12px] leading-[1.52]"
+                  : "px-11 py-10 text-[11.25px] leading-[1.46]"
             }`}
           >
             {/* Google Docs-style A4 Page Break Dividers on Screen */}
@@ -703,93 +703,71 @@ export function ResumesView({
                   key={idx}
                   aria-hidden="true"
                   style={{ top: `${topPx}px` }}
-                  className="no-print pointer-events-none absolute inset-x-0 z-10 flex items-center justify-between border-y border-zinc-800 bg-zinc-950/95 px-4 py-1 text-[10px] font-medium text-zinc-300"
+                  className="no-print pointer-events-none absolute inset-x-0 z-10 flex items-center justify-center bg-zinc-950 py-1.5 shadow-inner"
                 >
-                  <span>End of Page {idx + 1} (A4)</span>
-                  <span className="text-indigo-400">Page {idx + 2} ↓</span>
+                  <span className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-0.5 text-[10px] font-medium text-zinc-300">
+                    Page {idx + 1} / Page {idx + 2} (A4)
+                  </span>
                 </div>
               );
             })}
             {/* Header */}
-            <header>
-              <h1 className="text-2xl font-bold tracking-tight text-neutral-950 uppercase">
+            <header className="pb-1">
+              <h1 className="text-[22px] font-bold tracking-tight text-neutral-950 uppercase leading-tight">
                 {active.fullName || "YOUR NAME"}
               </h1>
               {active.headline && (
-                <p className="mt-0.5 text-xs font-medium text-neutral-600">
+                <p className="mt-0.5 text-[12px] font-medium text-neutral-700">
                   {active.headline}
                 </p>
               )}
-              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-neutral-600">
-                {[active.location, active.phone, active.email]
-                  .filter(Boolean)
+              <div className="mt-1.5 flex flex-wrap items-center gap-y-0.5 text-[11px] text-neutral-600">
+                {[
+                  active.location ? { label: active.location, href: "" } : null,
+                  active.phone ? { label: active.phone, href: "" } : null,
+                  active.email ? { label: active.email, href: `mailto:${active.email}` } : null,
+                  active.portfolioUrl ? { label: "Portfolio", href: active.portfolioUrl } : null,
+                  active.linkedinUrl ? { label: "LinkedIn", href: active.linkedinUrl } : null,
+                  active.githubUrl ? { label: "GitHub", href: active.githubUrl } : null,
+                ]
+                  .filter((x): x is { label: string; href: string } => Boolean(x))
                   .map((item, idx) => (
-                    <span key={idx}>
-                      {idx > 0 && " · "}
-                      {item}
+                    <span key={idx} className="inline-flex items-center">
+                      {idx > 0 && <span className="mx-1.5 text-neutral-400">·</span>}
+                      {item.href ? (
+                        <a
+                          href={item.href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-blue-700 underline decoration-blue-700/40 underline-offset-2"
+                        >
+                          {item.label}
+                        </a>
+                      ) : (
+                        <span>{item.label}</span>
+                      )}
                     </span>
                   ))}
-                {active.portfolioUrl && (
-                  <>
-                    {" · "}
-                    <a
-                      href={active.portfolioUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-blue-700 underline"
-                    >
-                      Portfolio
-                    </a>
-                  </>
-                )}
-                {active.linkedinUrl && (
-                  <>
-                    {" · "}
-                    <a
-                      href={active.linkedinUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-blue-700 underline"
-                    >
-                      LinkedIn
-                    </a>
-                  </>
-                )}
-                {active.githubUrl && (
-                  <>
-                    {" · "}
-                    <a
-                      href={active.githubUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-blue-700 underline"
-                    >
-                      GitHub
-                    </a>
-                  </>
-                )}
-              </p>
+              </div>
             </header>
 
             {/* Summary */}
             {active.summary && (
               <section className="mt-4">
-                <h2 className="border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
+                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
                   Summary
                 </h2>
-                <p className="mt-1.5 text-[11.5px] leading-relaxed text-neutral-800">
-                  {active.summary}
-                </p>
+                <p className="mt-1.5 text-neutral-800">{active.summary}</p>
               </section>
             )}
 
             {/* Core Skills */}
             {active.skills.some((s) => s.label || s.items) && (
               <section className="mt-4">
-                <h2 className="border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
+                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
                   Core Skills
                 </h2>
-                <div className="mt-1.5 space-y-1 text-[11.5px] leading-snug text-neutral-800">
+                <div className="mt-1.5 space-y-1 text-neutral-800">
                   {active.skills
                     .filter((s) => s.label || s.items)
                     .map((s) => (
@@ -809,19 +787,17 @@ export function ResumesView({
             {/* Languages */}
             {active.languages && (
               <section className="mt-4">
-                <h2 className="border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
+                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
                   Languages
                 </h2>
-                <p className="mt-1.5 text-[11.5px] text-neutral-800">
-                  {active.languages}
-                </p>
+                <p className="mt-1.5 text-neutral-800">{active.languages}</p>
               </section>
             )}
 
             {/* Work Experience */}
             {active.experience.some((e) => e.company || e.role) && (
               <section className="mt-4">
-                <h2 className="print-keep-heading border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
+                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
                   Work Experience
                 </h2>
                 <div className="mt-2 space-y-3">
@@ -830,17 +806,25 @@ export function ResumesView({
                     .map((exp) => (
                       <div key={exp.id}>
                         <div className="print-keep-heading">
-                          <div className="text-[12px] font-bold text-neutral-950">
-                            {exp.company}
-                            {exp.location ? ` · ${exp.location}` : ""}
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-[12px] font-bold text-neutral-950">
+                              {exp.company}
+                            </span>
+                            {exp.location && (
+                              <span className="shrink-0 text-[11px] text-neutral-500">
+                                {exp.location}
+                              </span>
+                            )}
                           </div>
-                          <div className="flex items-baseline justify-between text-[11.5px]">
+                          <div className="flex items-baseline justify-between gap-2">
                             <span className="font-semibold text-neutral-900">
                               {exp.role}
                             </span>
-                            <span className="text-[11px] text-neutral-500">
-                              {exp.period}
-                            </span>
+                            {exp.period && (
+                              <span className="shrink-0 tabular-nums text-[11px] text-neutral-500">
+                                {exp.period}
+                              </span>
+                            )}
                           </div>
                           {exp.subtitle && (
                             <p className="mt-0.5 text-[11px] italic text-neutral-600">
@@ -848,7 +832,7 @@ export function ResumesView({
                             </p>
                           )}
                         </div>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-[11.5px] leading-snug text-neutral-800">
+                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-neutral-800 marker:text-neutral-500">
                           {exp.bullets
                             .filter((b) => b.trim())
                             .map((b, idx) => (
@@ -866,10 +850,10 @@ export function ResumesView({
             {/* Projects */}
             {active.projects.some((p) => p.name || p.description) && (
               <section className="print-avoid-break mt-4">
-                <h2 className="border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
+                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
                   {active.projectsHeader || "Projects"}
                 </h2>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11.5px] leading-snug text-neutral-800">
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-neutral-800 marker:text-neutral-500">
                   {active.projects
                     .filter((p) => p.name || p.description)
                     .map((proj) => (
@@ -885,7 +869,7 @@ export function ResumesView({
                               href={proj.linkUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-blue-700 underline"
+                              className="text-blue-700 underline decoration-blue-700/40 underline-offset-2"
                             >
                               ({proj.linkLabel || "Link"})
                             </a>
@@ -900,10 +884,10 @@ export function ResumesView({
             {/* Education */}
             {active.education.some((e) => e.degree || e.school) && (
               <section className="print-avoid-break mt-4">
-                <h2 className="border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
+                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
                   Education
                 </h2>
-                <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11.5px] text-neutral-800">
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-neutral-800 marker:text-neutral-500">
                   {active.education
                     .filter((e) => e.degree || e.school)
                     .map((edu) => (
@@ -922,10 +906,10 @@ export function ResumesView({
             {/* Certifications */}
             {active.certifications.some((c) => c.trim()) && (
               <section className="print-avoid-break mt-4">
-                <h2 className="border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
+                <h2 className="print-keep-heading border-b border-neutral-300 pb-1 text-[10.5px] font-bold tracking-[0.08em] text-neutral-900 uppercase">
                   Certifications
                 </h2>
-                <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11.5px] text-neutral-800">
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-neutral-800 marker:text-neutral-500">
                   {active.certifications
                     .filter((c) => c.trim())
                     .map((cert, idx) => (
