@@ -2031,6 +2031,44 @@ export function ResumesView({
               </div>
             )}
           </div>
+
+          {/* Sticky Auto-Save Footer directly below the editor fields */}
+          <div className="sticky bottom-16 z-20 -mx-4 -mb-3 mt-1 flex items-center justify-between gap-2 rounded-b-xl border-t border-zinc-800 bg-zinc-900/95 px-4 py-2.5 backdrop-blur-md sm:-mx-5 sm:px-5 lg:bottom-0">
+            <AnimatePresence mode="wait">
+              {justSaved ? (
+                <motion.div
+                  key="saving-active"
+                  initial={{ opacity: 0, y: 4, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                  transition={{ duration: 0.18 }}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300"
+                >
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                  </span>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  <span>Saved changes</span>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="saving-idle"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  className="inline-flex items-center gap-1.5 text-xs text-zinc-400"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400/70" />
+                  <span>All changes auto-saved</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <span className="text-[10px] text-zinc-500">
+              {active.updatedAt}
+            </span>
+          </div>
         </div>
 
         {/* Right: Live Google Docs-Style Multi-Page A4 Preview */}
@@ -2126,21 +2164,6 @@ export function ResumesView({
           </div>
         </div>
       )}
-
-      <AnimatePresence>
-        {justSaved && (
-          <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.92 }}
-            transition={{ duration: 0.18 }}
-            className="no-print pointer-events-none fixed bottom-20 right-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-zinc-900/95 px-3 py-1.5 text-xs font-medium text-emerald-300 shadow-lg backdrop-blur-md lg:hidden"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-            Saved
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
