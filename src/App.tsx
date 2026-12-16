@@ -44,6 +44,7 @@ import {
   decodeSharedResume,
   getShareTokenFromLocation,
 } from "./utils/shareResume";
+import { parseApplicationText } from "./utils/applicationParser";
 
 const APPS_KEY = "ladderx_apps_v2";
 const RESUMES_KEY = "ladderx_resumes_v2";
@@ -131,6 +132,51 @@ export default function App() {
     void loadShare();
     window.addEventListener("hashchange", loadShare);
     return () => window.removeEventListener("hashchange", loadShare);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("share")) return;
+    const sharedText = [
+      params.get("title"),
+      params.get("text"),
+      params.get("url"),
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+    if (!sharedText) return;
+
+    window.history.replaceState(null, "", "/");
+    void (async () => {
+      const parsed = await parseApplicationText(sharedText);
+      const today = new Date().toISOString().slice(0, 10);
+      const followUp = new Date(Date.now() + 5 * 86400000)
+        .toISOString()
+        .slice(0, 10);
+      const defaultRes = resumes[0];
+      setTab("table");
+      setIsNewDraft(true);
+      setEditing({
+        id: `app-${Date.now()}`,
+        company: parsed.company ?? "",
+        position: parsed.position ?? "",
+        status: parsed.status ?? "To Apply",
+        tier: "Tier 1",
+        resumeId: defaultRes?.id ?? "",
+        resumeName: defaultRes?.name ?? "Default Resume",
+        portfolioLink: defaultRes?.portfolioUrl ?? "",
+        source: parsed.source ?? "LinkedIn",
+        applicationUrl: parsed.applicationUrl ?? "",
+        dateApplied: today,
+        followUpDate: parsed.followUpDate ?? followUp,
+        contactPerson: parsed.contactPerson ?? "",
+        contactEmail: parsed.contactEmail ?? "",
+        jdNotes: parsed.jdNotes ?? sharedText,
+        outreachNote: "",
+      });
+    })();
   }, []);
 
   useEffect(() => {

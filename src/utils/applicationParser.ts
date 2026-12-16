@@ -7,7 +7,9 @@ export interface ParsedApplicationFields {
   source?: ApplicationSource;
   status?: ApplicationStatus;
   applicationUrl?: string;
+  contactPerson?: string;
   contactEmail?: string;
+  followUpDate?: string;
   jdNotes?: string;
 }
 
@@ -42,6 +44,27 @@ export function parseApplicationUrl(rawUrl: string): ParsedApplicationFields {
       const slug = parts[0].toLowerCase();
       if (!["jobs", "boards", "apply", "v0"].includes(slug)) {
         result.company = titleCaseSlug(parts[0]);
+      }
+    } else if (host.includes("myworkdayjobs.com")) {
+      const sub = host.split(".")[0];
+      if (sub && !sub.startsWith("wd")) {
+        result.company = titleCaseSlug(sub);
+      }
+    } else if (host.includes("wellfound.com")) {
+      const compIdx = parts.indexOf("company");
+      if (compIdx >= 0 && parts[compIdx + 1]) {
+        result.company = titleCaseSlug(parts[compIdx + 1]);
+      }
+    } else if (host.includes("naukri.com")) {
+      const listing = parts.find((p) => p.startsWith("job-listings-"));
+      if (listing) {
+        const cleaned = listing
+          .replace(/^job-listings-/, "")
+          .replace(/-\d+$/, "");
+        const segs = cleaned.split("-").filter(Boolean);
+        if (segs.length >= 2) {
+          result.position = titleCaseSlug(segs.slice(0, Math.min(4, segs.length)).join(" "));
+        }
       }
     } else if (
       (host.startsWith("careers.") || host.startsWith("jobs.")) &&
@@ -84,6 +107,7 @@ async function tryChromeBuiltInAi(
       properties: {
         company: { type: "string" },
         position: { type: "string" },
+        contactPerson: { type: "string" },
         contactEmail: { type: "string" },
         applicationUrl: { type: "string" },
       },
@@ -95,12 +119,13 @@ async function tryChromeBuiltInAi(
     });
     try {
       const out = await session.prompt(
-        `Extract company, position (job title), contactEmail, and applicationUrl from this job post or application email. Leave empty string if unknown:\n\n${rawText.slice(0, 3500)}`
+        `Extract company, position (job title), contactPerson, contactEmail, and applicationUrl from this job post or application email. Leave empty string if unknown:\n\n${rawText.slice(0, 3500)}`
       );
       const parsed = JSON.parse(out) as Partial<ParsedApplicationFields>;
       return {
         company: parsed.company?.trim() || undefined,
         position: parsed.position?.trim() || undefined,
+        contactPerson: parsed.contactPerson?.trim() || undefined,
         contactEmail: parsed.contactEmail?.trim() || undefined,
         applicationUrl: parsed.applicationUrl?.trim() || undefined,
       };
@@ -130,6 +155,7 @@ export async function parseApplicationText(
 
   const lower = text.toLowerCase();
   let status: ApplicationStatus | undefined;
+  let followUpDate: string | undefined;
   if (
     lower.includes("thank you for applying") ||
     lower.includes("thanks for applying") ||
@@ -138,6 +164,9 @@ export async function parseApplicationText(
     lower.includes("you applied on")
   ) {
     status = "Applied";
+    followUpDate = new Date(Date.now() + 5 * 86400000)
+      .toISOString()
+      .slice(0, 10);
   } else if (
     lower.includes("schedule a call") ||
     lower.includes("interview invite") ||
@@ -157,6 +186,7 @@ export async function parseApplicationText(
 
   let company = "";
   let position = "";
+  let contactPerson = "";
 
   const companyLine = text.match(
     /^(?:company|organization|employer)\s*[:\-]\s*(.+)$/im
@@ -167,6 +197,21 @@ export async function parseApplicationText(
     /^(?:role|position|job title|title)\s*[:\-]\s*(.+)$/im
   );
   if (roleLine) position = roleLine[1].trim();
+
+  const contactLine = text.match(
+    /(?:posted by|hiring manager|recruiter|contact(?:\s+person)?)\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/
+  );
+  if (contactLine) contactPerson = contactLine[1].trim();
+
+  if (!company || !position) {
+    const pipeHeader = text.match(
+      /^([A-Z][^\n·|]{2,60})\s*[·|]\s*([A-Z][^\n·|]{1,50})(?:\s*[·|]\s*[^\n]+)?$/m
+    );
+    if (pipeHeader) {
+      if (!position) position = pipeHeader[1].trim();
+      if (!company) company = pipeHeader[2].trim();
+    }
+  }
 
   if (!company || !position) {
     const applyingTo = text.match(
@@ -224,16 +269,85 @@ export async function parseApplicationText(
     position: aiResult?.position || position || urlHints.position || undefined,
     source,
     status,
+    followUpDate,
     applicationUrl: aiResult?.applicationUrl || applicationUrl || undefined,
+    contactPerson: aiResult?.contactPerson || contactPerson || undefined,
     contactEmail: aiResult?.contactEmail || contactEmail || undefined,
     jdNotes: text,
   };
+}
+
+/**
+ * Normalizes dark-mode screenshots (inverts to dark text on white + boosts contrast)
+ * and upscales small mobile screenshots so Tesseract OCR reads them accurately.
+ */
+async function preprocessImageForOcr(file: File | Blob): Promise<File | Blob> {
+  if (typeof document === "undefined" || typeof createImageBitmap === "undefined") {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale =
+      bitmap.width < 1100 ? Math.min(2, 1600 / Math.max(1, bitmap.width)) : 1;
+    const width = Math.min(2400, Math.round(bitmap.width * scale));
+    const height = Math.min(3200, Math.round(bitmap.height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      bitmap.close();
+      return file;
+    }
+
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+
+    let lumSum = 0;
+    let samples = 0;
+    const step = 16;
+    for (let i = 0; i < data.length; i += 4 * step) {
+      lumSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      samples += 1;
+    }
+    const avgLum = samples > 0 ? lumSum / samples : 255;
+    const isDarkMode = avgLum < 128;
+
+    const contrast = 1.25;
+    for (let i = 0; i < data.length; i += 4) {
+      let r = data[i];
+      let g = data[i + 1];
+      let b = data[i + 2];
+      if (isDarkMode) {
+        r = 255 - r;
+        g = 255 - g;
+        b = 255 - b;
+      }
+      data[i] = Math.max(0, Math.min(255, (r - 128) * contrast + 128));
+      data[i + 1] = Math.max(0, Math.min(255, (g - 128) * contrast + 128));
+      data[i + 2] = Math.max(0, Math.min(255, (b - 128) * contrast + 128));
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/png")
+    );
+    return blob ?? file;
+  } catch {
+    return file;
+  }
 }
 
 export async function extractTextFromScreenshot(
   file: File | Blob,
   onProgress?: (pct: number) => void
 ): Promise<string> {
+  const prepared = await preprocessImageForOcr(file);
   const { createWorker } = await import("tesseract.js");
   const worker = await createWorker("eng", 1, {
     logger: (m) => {
@@ -243,7 +357,7 @@ export async function extractTextFromScreenshot(
     },
   });
   try {
-    const ret = await worker.recognize(file);
+    const ret = await worker.recognize(prepared);
     return ret.data.text ?? "";
   } finally {
     await worker.terminate();

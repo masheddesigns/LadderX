@@ -22,6 +22,15 @@ export default defineConfig({
         background_color: "#111d34",
         display: "standalone",
         start_url: "/",
+        share_target: {
+          action: "/",
+          method: "GET",
+          params: {
+            title: "title",
+            text: "text",
+            url: "url",
+          },
+        },
         icons: [
           {
             src: "/logo.png",

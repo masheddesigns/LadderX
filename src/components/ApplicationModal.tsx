@@ -102,13 +102,21 @@ export function ApplicationModal({
 
   const applyParsedFields = (parsed: ParsedApplicationFields) => {
     const filled: string[] = [];
+    const jdResult = parsed.jdNotes
+      ? analyzeJobDescription(parsed.jdNotes, resumes)
+      : null;
+
+    if (jdResult) {
+      setAnalysis(jdResult);
+    }
+
     setForm((prev) => {
       const next = { ...prev };
-      if (parsed.company && !prev.company.trim()) {
+      if (parsed.company) {
         next.company = parsed.company;
         filled.push("Company");
       }
-      if (parsed.position && !prev.position.trim()) {
+      if (parsed.position) {
         next.position = parsed.position;
         filled.push("Position");
       }
@@ -120,17 +128,36 @@ export function ApplicationModal({
         next.status = parsed.status;
         filled.push("Status");
       }
-      if (parsed.applicationUrl && !prev.applicationUrl.trim()) {
+      if (parsed.followUpDate) {
+        next.followUpDate = parsed.followUpDate;
+      }
+      if (parsed.applicationUrl) {
         next.applicationUrl = parsed.applicationUrl;
         filled.push("URL");
       }
-      if (parsed.contactEmail && !prev.contactEmail.trim()) {
+      if (parsed.contactPerson) {
+        next.contactPerson = parsed.contactPerson;
+        filled.push("Contact");
+      }
+      if (parsed.contactEmail) {
         next.contactEmail = parsed.contactEmail;
         filled.push("Email");
       }
-      if (parsed.jdNotes && !prev.jdNotes.trim()) {
+      if (parsed.jdNotes) {
         next.jdNotes = parsed.jdNotes;
         filled.push("JD Notes");
+      }
+      if (jdResult) {
+        const matchedResume = resumes.find(
+          (r) => r.id === jdResult.recommendedResumeId
+        );
+        next.fitScore = jdResult.fitScore;
+        next.resumeId = jdResult.recommendedResumeId || prev.resumeId;
+        next.resumeName = jdResult.recommendedResumeName || prev.resumeName;
+        next.portfolioLink =
+          matchedResume?.portfolioUrl || prev.portfolioLink;
+        next.tier = jdResult.recommendedTier;
+        filled.push(`Fit ${jdResult.fitScore}/5`);
       }
       return next;
     });
