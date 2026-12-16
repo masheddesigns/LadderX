@@ -287,7 +287,7 @@ export function ResumesView({
       </div>
 
       {/* Editor + Live Preview */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="print-block grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Editor */}
         <div className="no-print space-y-5 rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 lg:col-span-5">
           <div>
@@ -636,8 +636,21 @@ export function ResumesView({
         </div>
 
         {/* Right: Live Google Docs-Style A4 Resume Sheet */}
-        <div className="lg:col-span-7">
-          <div className="print-only-sheet mx-auto max-w-[794px] rounded-xl border border-zinc-800 bg-white p-8 text-neutral-900 shadow-2xl sm:p-10">
+        <div className="print-block lg:col-span-7">
+          <div className="no-print mb-2 flex items-center justify-between text-[11px] text-zinc-400">
+            <span>Live A4 Preview (multi-page ready)</span>
+            <span>Tip: Uncheck “Headers and footers” in Print dialog for a clean PDF</span>
+          </div>
+          <div className="print-only-sheet relative mx-auto min-h-[1123px] w-full max-w-[794px] rounded-xl border border-zinc-800 bg-white p-8 text-neutral-900 shadow-2xl sm:p-11">
+            {/* Subtle A4 Page Break Guides on Screen */}
+            <div
+              aria-hidden="true"
+              className="no-print pointer-events-none absolute inset-x-0 top-[1123px] border-t-2 border-dashed border-indigo-400/50"
+            >
+              <span className="absolute right-3 -top-2.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+                Page 2 starts here (A4)
+              </span>
+            </div>
             {/* Header */}
             <header>
               <h1 className="text-2xl font-bold tracking-tight text-neutral-950 uppercase">
@@ -756,7 +769,7 @@ export function ResumesView({
                   {active.experience
                     .filter((e) => e.company || e.role)
                     .map((exp) => (
-                      <div key={exp.id}>
+                      <div key={exp.id} className="print-avoid-break">
                         <div className="text-[12px] font-bold text-neutral-950">
                           {exp.company}
                           {exp.location ? ` · ${exp.location}` : ""}
@@ -787,9 +800,43 @@ export function ResumesView({
               </section>
             )}
 
+            {/* Projects */}
+            {active.projects.some((p) => p.name || p.description) && (
+              <section className="print-avoid-break mt-4">
+                <h2 className="border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
+                  {active.projectsHeader || "Projects"}
+                </h2>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11.5px] leading-snug text-neutral-800">
+                  {active.projects
+                    .filter((p) => p.name || p.description)
+                    .map((proj) => (
+                      <li key={proj.id}>
+                        <span className="font-semibold text-neutral-950">
+                          {proj.name}
+                        </span>
+                        {proj.description ? ` · ${proj.description}` : ""}
+                        {proj.linkUrl && (
+                          <>
+                            {" "}
+                            <a
+                              href={proj.linkUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-blue-700 underline"
+                            >
+                              ({proj.linkLabel || "Link"})
+                            </a>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            )}
+
             {/* Education */}
             {active.education.some((e) => e.degree || e.school) && (
-              <section className="mt-4">
+              <section className="print-avoid-break mt-4">
                 <h2 className="border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
                   Education
                 </h2>
@@ -811,7 +858,7 @@ export function ResumesView({
 
             {/* Certifications */}
             {active.certifications.some((c) => c.trim()) && (
-              <section className="mt-4">
+              <section className="print-avoid-break mt-4">
                 <h2 className="border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
                   Certifications
                 </h2>
