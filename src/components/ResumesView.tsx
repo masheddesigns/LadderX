@@ -57,27 +57,71 @@ const SECTION_LABELS: Record<ResumeSectionId, string> = {
   certifications: "Certifications",
 };
 
+interface SelectionSnapshot {
+  start: number;
+  end: number;
+  text: string;
+}
+
 function InlineLinkAdder({
   defaultLabel = "Live site",
+  getTarget,
+  externalOpen,
+  onExternalOpenHandled,
   onInsert,
 }: {
   defaultLabel?: string;
-  onInsert: (markdownLink: string) => void;
+  getTarget?: () => HTMLTextAreaElement | HTMLInputElement | null;
+  externalOpen?: boolean;
+  onExternalOpenHandled?: () => void;
+  onInsert: (
+    markdownLink: string,
+    selection?: SelectionSnapshot | null
+  ) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState(defaultLabel);
   const [url, setUrl] = useState("");
+  const [selection, setSelection] = useState<SelectionSnapshot | null>(null);
+
+  const openWithSelection = () => {
+    const el = getTarget?.();
+    if (el && el.selectionEnd !== null && el.selectionStart !== null) {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      if (end > start) {
+        const selected = el.value.slice(start, end).trim();
+        if (selected) {
+          setSelection({ start, end, text: selected });
+          setLabel(selected);
+          setOpen(true);
+          return;
+        }
+      }
+    }
+    setSelection(null);
+    setLabel(defaultLabel);
+    setOpen(true);
+  };
+
+  if (externalOpen && !open) {
+    setTimeout(() => {
+      openWithSelection();
+      onExternalOpenHandled?.();
+    }, 0);
+  }
 
   if (!open) {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={openWithSelection}
         className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[11px] text-indigo-300 hover:border-indigo-500/40 hover:bg-indigo-500/10"
-        title="Insert clickable link"
+        title="Select text & click (or press ⌘K) to turn it into a link"
       >
         <Link2 className="h-3 w-3" />
-        Add Link
+        Link Selection (⌘K)
       </button>
     );
   }
@@ -85,11 +129,13 @@ function InlineLinkAdder({
   const handleAdd = () => {
     const cleanUrl = url.trim();
     if (!cleanUrl) return;
-    const normalized = cleanUrl.startsWith("http") || cleanUrl.startsWith("mailto:")
-      ? cleanUrl
-      : `https://${cleanUrl}`;
-    onInsert(`[${label.trim() || defaultLabel}](${normalized})`);
+    const normalized =
+      cleanUrl.startsWith("http") || cleanUrl.startsWith("mailto:")
+        ? cleanUrl
+        : `https://${cleanUrl}`;
+    onInsert(`[${label.trim() || defaultLabel}](${normalized})`, selection);
     setUrl("");
+    setSelection(null);
     setOpen(false);
   };
 
@@ -98,12 +144,21 @@ function InlineLinkAdder({
       <input
         value={label}
         onChange={(e) => setLabel(e.target.value)}
-        placeholder="Label (e.g. Live site)"
+        placeholder="Link text"
         className="w-28 rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-100 focus:border-indigo-500 focus:outline-none"
       />
       <input
+        autoFocus
         value={url}
         onChange={(e) => setUrl(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            handleAdd();
+          } else if (e.key === "Escape") {
+            setOpen(false);
+          }
+        }}
         placeholder="https://..."
         className="min-w-[140px] flex-1 rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-100 focus:border-indigo-500 focus:outline-none"
       />
@@ -112,11 +167,14 @@ function InlineLinkAdder({
         onClick={handleAdd}
         className="rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-500"
       >
-        Insert
+        {selection ? "Turn into Link" : "Insert"}
       </button>
       <button
         type="button"
-        onClick={() => setOpen(false)}
+        onClick={() => {
+          setSelection(null);
+          setOpen(false);
+        }}
         className="rounded px-1.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-200"
       >
         Cancel
@@ -139,11 +197,28 @@ export function ResumesView({
   const [zoom, setZoom] = useState(1);
   const [pageCount, setPageCount] = useState(1);
   const [openAccordion, setOpenAccordion] = useState<string>("header");
+  const [mobilePane, setMobilePane] = useState<"edit" | "preview">("edit");
   const [atsOpen, setAtsOpen] = useState(false);
   const [targetJd, setTargetJd] = useState("");
   const [coverLetter, setCoverLetter] = useState("");
   const [copiedCover, setCopiedCover] = useState(false);
+  const [linkTriggerKey, setLinkTriggerKey] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const fieldRefs = useRef<
+    Record<string, HTMLTextAreaElement | HTMLInputElement | null>
+  >({});
+
+  const applySelectionOrAppend = (
+    raw: string,
+    mdLink: string,
+    sel?: SelectionSnapshot | null,
+    fallbackSep = " · "
+  ) => {
+    if (sel && sel.end > sel.start) {
+      return `${raw.slice(0, sel.start)}${mdLink}${raw.slice(sel.end)}`;
+    }
+    return raw.trim() ? `${raw.trim()}${fallbackSep}${mdLink}` : mdLink;
+  };
 
   const active =
     resumes.find((r) => r.id === selectedId) ?? resumes[0] ?? null;
@@ -693,10 +768,40 @@ export function ResumesView({
       )}
       </AnimatePresence>
 
+      {/* Mobile Edit / Preview Switcher */}
+      <div className="no-print grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/80 p-1 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobilePane("edit")}
+          className={`rounded-lg py-2 text-xs font-medium transition ${
+            mobilePane === "edit"
+              ? "bg-indigo-600 text-white"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          Edit Resume
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane("preview")}
+          className={`rounded-lg py-2 text-xs font-medium transition ${
+            mobilePane === "preview"
+              ? "bg-indigo-600 text-white"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          A4 Preview ({pageCount})
+        </button>
+      </div>
+
       {/* Editor + Live Preview */}
       <div className="print-block grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Collapsible Accordion Editor */}
-        <div className="no-print divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-900/60 px-5 py-3 lg:col-span-5 lg:self-start">
+        <div
+          className={`no-print divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 sm:px-5 lg:col-span-5 lg:block lg:self-start ${
+            mobilePane === "edit" ? "block" : "hidden"
+          }`}
+        >
           <div className="pb-3 pt-1">
             <label className="mb-1 block text-xs font-medium text-zinc-400">
               Variant Name
@@ -1324,6 +1429,9 @@ export function ResumesView({
                       className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
                     />
                     <textarea
+                      ref={(el) => {
+                        fieldRefs.current[`exp-${exp.id}`] = el;
+                      }}
                       rows={4}
                       value={exp.bullets.join("\n")}
                       onChange={(e) => {
@@ -1334,21 +1442,31 @@ export function ResumesView({
                         };
                         updateActive({ experience: next });
                       }}
-                      placeholder="One bullet per line..."
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+                          e.preventDefault();
+                          setLinkTriggerKey(`exp-${exp.id}`);
+                        }
+                      }}
+                      placeholder="One bullet per line... (select text + ⌘K to link)"
                       className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
                     />
                     <div className="flex justify-end">
                       <InlineLinkAdder
                         defaultLabel="Live site"
-                        onInsert={(mdLink) => {
+                        getTarget={() => fieldRefs.current[`exp-${exp.id}`] ?? null}
+                        externalOpen={linkTriggerKey === `exp-${exp.id}`}
+                        onExternalOpenHandled={() => setLinkTriggerKey(null)}
+                        onInsert={(mdLink, sel) => {
                           const next = [...active.experience];
-                          const bullets = [...exp.bullets];
-                          const lastIdx = Math.max(0, bullets.length - 1);
-                          const current = bullets[lastIdx] ?? "";
-                          bullets[lastIdx] = current
-                            ? `${current.trim()} (${mdLink})`
-                            : mdLink;
-                          next[i] = { ...exp, bullets };
+                          const joined = exp.bullets.join("\n");
+                          const updated = applySelectionOrAppend(
+                            joined,
+                            mdLink,
+                            sel,
+                            " · "
+                          );
+                          next[i] = { ...exp, bullets: updated.split("\n") };
                           updateActive({ experience: next });
                         }}
                       />
@@ -1602,13 +1720,22 @@ export function ResumesView({
                   <div key={i} className="space-y-1">
                     <div className="flex items-center gap-1.5">
                       <input
+                        ref={(el) => {
+                          fieldRefs.current[`cert-${i}`] = el;
+                        }}
                         value={cert}
                         onChange={(e) => {
                           const next = [...active.certifications];
                           next[i] = e.target.value;
                           updateActive({ certifications: next });
                         }}
-                        placeholder="Certification · Issuer · Year"
+                        onKeyDown={(e) => {
+                          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+                            e.preventDefault();
+                            setLinkTriggerKey(`cert-${i}`);
+                          }
+                        }}
+                        placeholder="Certification · Issuer · Year (select text + ⌘K)"
                         className="flex-1 rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
                       />
                       <button
@@ -1661,12 +1788,17 @@ export function ResumesView({
                     <div className="flex justify-end">
                       <InlineLinkAdder
                         defaultLabel="Credential"
-                        onInsert={(mdLink) => {
+                        getTarget={() => fieldRefs.current[`cert-${i}`] ?? null}
+                        externalOpen={linkTriggerKey === `cert-${i}`}
+                        onExternalOpenHandled={() => setLinkTriggerKey(null)}
+                        onInsert={(mdLink, sel) => {
                           const next = [...active.certifications];
-                          const current = next[i] ?? "";
-                          next[i] = current.trim()
-                            ? `${current.trim()} · ${mdLink}`
-                            : mdLink;
+                          next[i] = applySelectionOrAppend(
+                            next[i] ?? "",
+                            mdLink,
+                            sel,
+                            " · "
+                          );
                           updateActive({ certifications: next });
                         }}
                       />
@@ -1765,6 +1897,9 @@ export function ResumesView({
                       </button>
                     </div>
                     <textarea
+                      ref={(el) => {
+                        fieldRefs.current[`custom-${cs.id}`] = el;
+                      }}
                       rows={3}
                       value={cs.items.join("\n")}
                       onChange={(e) =>
@@ -1777,24 +1912,33 @@ export function ResumesView({
                           ),
                         })
                       }
-                      placeholder="One bullet per line..."
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+                          e.preventDefault();
+                          setLinkTriggerKey(`custom-${cs.id}`);
+                        }
+                      }}
+                      placeholder="One bullet per line... (select text + ⌘K to link)"
                       className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
                     />
                     <div className="flex justify-end">
                       <InlineLinkAdder
                         defaultLabel="Link"
-                        onInsert={(mdLink) => {
+                        getTarget={() => fieldRefs.current[`custom-${cs.id}`] ?? null}
+                        externalOpen={linkTriggerKey === `custom-${cs.id}`}
+                        onExternalOpenHandled={() => setLinkTriggerKey(null)}
+                        onInsert={(mdLink, sel) => {
                           updateActive({
                             customSections: (active.customSections ?? []).map(
                               (item) => {
                                 if (item.id !== cs.id) return item;
-                                const items = [...item.items];
-                                const lastIdx = Math.max(0, items.length - 1);
-                                const curr = items[lastIdx] ?? "";
-                                items[lastIdx] = curr.trim()
-                                  ? `${curr.trim()} · ${mdLink}`
-                                  : mdLink;
-                                return { ...item, items };
+                                const updated = applySelectionOrAppend(
+                                  item.items.join("\n"),
+                                  mdLink,
+                                  sel,
+                                  " · "
+                                );
+                                return { ...item, items: updated.split("\n") };
                               }
                             ),
                           });
@@ -1809,7 +1953,11 @@ export function ResumesView({
         </div>
 
         {/* Right: Live Google Docs-Style Multi-Page A4 Preview */}
-        <div className="print-block lg:col-span-7">
+        <div
+          className={`print-block lg:col-span-7 lg:block ${
+            mobilePane === "preview" ? "block" : "hidden"
+          }`}
+        >
           <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
             <span className="font-medium text-zinc-200">
               A4 Preview · {pageCount} {pageCount === 1 ? "Page" : "Pages"}
