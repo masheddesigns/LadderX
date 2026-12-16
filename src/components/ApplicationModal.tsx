@@ -1,20 +1,19 @@
 import { useState } from "react";
 import { Check, Copy, Sparkles, Trash2, X } from "lucide-react";
 import {
-  CASE_STUDY_URLS,
   STATUS_ORDER,
   type ApplicationSource,
   type ApplicationStatus,
   type ApplicationTier,
-  type CaseStudyLink,
   type JobApplication,
-  type ResumeVersion,
+  type ResumeDocument,
 } from "../types";
 import { analyzeJobDescription, type JdAnalysis } from "../utils/jdScorer";
 import { generateOutreachNote } from "../utils/outreach";
 
 interface ApplicationModalProps {
   initial?: JobApplication | null;
+  resumes: ResumeDocument[];
   isNew?: boolean;
   onClose: () => void;
   onSave: (app: JobApplication) => void;
@@ -29,23 +28,26 @@ function addDays(dateStr: string, days: number): string {
 
 export function ApplicationModal({
   initial,
+  resumes,
   isNew = false,
   onClose,
   onSave,
   onDelete,
 }: ApplicationModalProps) {
   const today = new Date().toISOString().slice(0, 10);
+  const defaultResume = resumes[0];
   const [analysis, setAnalysis] = useState<JdAnalysis | null>(null);
   const [copied, setCopied] = useState(false);
   const [form, setForm] = useState<JobApplication>(
     initial ?? {
       id: `app-${Date.now()}`,
       company: "",
-      position: "Product Designer",
+      position: "",
       status: "Applied",
       tier: "Tier 1",
-      resumeVersion: "Version A",
-      caseStudy: "Prompt ERP",
+      resumeId: defaultResume?.id ?? "",
+      resumeName: defaultResume?.name ?? "Default Resume",
+      portfolioLink: defaultResume?.portfolioUrl ?? "",
       source: "LinkedIn",
       applicationUrl: "",
       dateApplied: today,
@@ -57,15 +59,20 @@ export function ApplicationModal({
     }
   );
 
+  const activeResume =
+    resumes.find((r) => r.id === form.resumeId) ?? defaultResume;
+
   const handleScoreJd = () => {
     if (!form.jdNotes.trim()) return;
-    const res = analyzeJobDescription(form.jdNotes);
+    const res = analyzeJobDescription(form.jdNotes, resumes);
     setAnalysis(res);
+    const matchedResume = resumes.find((r) => r.id === res.recommendedResumeId);
     setForm((prev) => ({
       ...prev,
       fitScore: res.fitScore,
-      resumeVersion: res.recommendedResume,
-      caseStudy: res.recommendedCaseStudy,
+      resumeId: res.recommendedResumeId || prev.resumeId,
+      resumeName: res.recommendedResumeName || prev.resumeName,
+      portfolioLink: matchedResume?.portfolioUrl || prev.portfolioLink,
       tier: res.recommendedTier,
     }));
   };
@@ -73,7 +80,7 @@ export function ApplicationModal({
   const handleCopyOutreach = async (forceRegenerate = false) => {
     const note =
       forceRegenerate || !form.outreachNote.trim()
-        ? generateOutreachNote(form)
+        ? generateOutreachNote(form, activeResume)
         : form.outreachNote;
     if (forceRegenerate || !form.outreachNote.trim()) {
       setForm((prev) => ({ ...prev, outreachNote: note }));
@@ -127,7 +134,7 @@ export function ApplicationModal({
                 required
                 value={form.company}
                 onChange={(e) => setForm({ ...form, company: e.target.value })}
-                placeholder="e.g. Cambly"
+                placeholder="e.g. Acme Corp"
                 className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none"
               />
             </div>
@@ -203,8 +210,9 @@ export function ApplicationModal({
                 <option value="LinkedIn">LinkedIn</option>
                 <option value="Company Site">Company Site</option>
                 <option value="Referral">Referral</option>
-                <option value="Naukri">Naukri</option>
                 <option value="Wellfound">Wellfound</option>
+                <option value="Indeed">Indeed</option>
+                <option value="Other">Other</option>
               </select>
             </div>
           </div>
@@ -212,45 +220,46 @@ export function ApplicationModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
-                Resume Version
+                Resume Used
               </label>
               <select
-                value={form.resumeVersion}
+                value={form.resumeId}
                 onChange={(e) => {
-                  const ver = e.target.value as ResumeVersion;
+                  const chosen = resumes.find((r) => r.id === e.target.value);
                   setForm({
                     ...form,
-                    resumeVersion: ver,
-                    caseStudy: ver === "Version B" ? "RoseApp" : "Prompt ERP",
+                    resumeId: chosen?.id ?? "",
+                    resumeName: chosen?.name ?? "Default Resume",
+                    portfolioLink:
+                      chosen?.portfolioUrl || form.portfolioLink,
                   });
                 }}
                 className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
               >
-                <option value="Version A">Version A (Enterprise & AI)</option>
-                <option value="Version B">Version B (Consumer & EdTech)</option>
+                {resumes.length === 0 && (
+                  <option value="">Default Resume</option>
+                )}
+                {resumes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
               </select>
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
-                Portfolio Case Study Link
+                Portfolio / Case Study URL
               </label>
-              <select
-                value={form.caseStudy}
+              <input
+                type="url"
+                value={form.portfolioLink}
                 onChange={(e) =>
-                  setForm({
-                    ...form,
-                    caseStudy: e.target.value as CaseStudyLink,
-                  })
+                  setForm({ ...form, portfolioLink: e.target.value })
                 }
+                placeholder="https://..."
                 className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-              >
-                {(Object.keys(CASE_STUDY_URLS) as CaseStudyLink[]).map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 
@@ -340,36 +349,35 @@ export function ApplicationModal({
                 className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/25 disabled:opacity-40"
               >
                 <Sparkles className="h-3 w-3" />
-                Score JD & Auto-Fill
+                Score JD vs Resume
               </button>
             </div>
             <textarea
               rows={3}
               value={form.jdNotes}
               onChange={(e) => setForm({ ...form, jdNotes: e.target.value })}
-              placeholder="Paste key JD text here, then click Score JD & Auto-Fill..."
+              placeholder="Paste JD text here, then click Score JD vs Resume..."
               className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none"
             />
             {analysis && (
-              <div className="mt-2 rounded-lg border border-zinc-800 bg-zinc-900/80 p-3 text-xs space-y-1.5">
+              <div className="mt-2 space-y-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 p-3 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-zinc-200">
                     JD Fit Score:{" "}
                     <span className="text-amber-300">{analysis.fitScore}/5</span>
                   </span>
                   <span className="text-indigo-300">
-                    Recommended: {analysis.recommendedResume} ·{" "}
-                    {analysis.recommendedCaseStudy}
+                    Best Match: {analysis.recommendedResumeName}
                   </span>
                 </div>
-                {analysis.matchedSignals.length > 0 && (
+                {analysis.matchedKeywords.length > 0 && (
                   <p className="text-zinc-400">
-                    Matched: {analysis.matchedSignals.join(", ")}
+                    Matched: {analysis.matchedKeywords.join(", ")}
                   </p>
                 )}
-                {analysis.watchouts.length > 0 && (
+                {analysis.missingKeywords.length > 0 && (
                   <p className="text-amber-300/90">
-                    Watchouts: {analysis.watchouts.join(" · ")}
+                    Add to resume/note: {analysis.missingKeywords.join(", ")}
                   </p>
                 )}
               </div>
@@ -418,7 +426,7 @@ export function ApplicationModal({
               onChange={(e) =>
                 setForm({ ...form, outreachNote: e.target.value })
               }
-              placeholder="Click Generate & Copy Outreach for a tailored recruiter/LinkedIn note..."
+              placeholder="Click Generate & Copy Outreach for a tailored message..."
               className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none"
             />
           </div>

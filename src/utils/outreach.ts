@@ -1,14 +1,19 @@
-import { CASE_STUDY_URLS, type JobApplication } from "../types";
+import type { JobApplication, ResumeDocument } from "../types";
 
-export function generateOutreachNote(app: JobApplication): string {
-  const url = CASE_STUDY_URLS[app.caseStudy];
+export function generateOutreachNote(
+  app: JobApplication,
+  resume?: ResumeDocument
+): string {
   const greeting = app.contactPerson
     ? `Hi ${app.contactPerson},`
     : "Hi there,";
+  const roleLabel = resume?.headline || "Product Designer";
+  const link = app.portfolioLink || resume?.portfolioUrl || "";
+  const linkText = link ? ` Here is my portfolio/case study: ${link}` : "";
 
-  if (app.resumeVersion === "Version B") {
-    return `${greeting} I applied for the ${app.position} role at ${app.company}. As a Product Designer & Builder (4+ yrs), I recently led end-to-end web & mobile design for RoseApp (group tutoring, booking, and payment recovery — 10K+ downloads, 4.6★) and prototype directly in React and Flutter. Sharing the case study here: ${url}`;
-  }
+  const topHighlight = resume?.experience[0]?.bullets[0]
+    ? ` Most recently, ${resume.experience[0].bullets[0].replace(/^[^·]+·\s*/, "")}`
+    : "";
 
-  return `${greeting} I applied for the ${app.position} role at ${app.company}. Over 4+ years as sole designer across 40+ products, I modernized 2,000+ screens of Prompt ERP (customs/freight workflows, edge-case rules, and a shared design system) and prototype directly in React, Flutter, and Claude Code. Sharing the case study here: ${url}`;
+  return `${greeting} I applied for the ${app.position || "open"} role at ${app.company}. As a ${roleLabel}, I'd love to share relevant work from my background.${topHighlight}${linkText}`.trim();
 }

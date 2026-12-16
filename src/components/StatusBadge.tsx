@@ -1,8 +1,4 @@
-import type {
-  ApplicationStatus,
-  ApplicationTier,
-  ResumeVersion,
-} from "../types";
+import type { ApplicationStatus, ApplicationTier } from "../types";
 
 const STATUS_STYLES: Record<ApplicationStatus, string> = {
   "To Apply": "bg-zinc-800 text-zinc-300 border-zinc-700",
@@ -31,8 +27,8 @@ export function TierBadge({ tier }: { tier: ApplicationTier }) {
     <span
       className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${
         tier === "Tier 1"
-          ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-          : "bg-zinc-800 text-zinc-400 border border-zinc-700/70"
+          ? "border border-amber-500/30 bg-amber-500/15 text-amber-300"
+          : "border border-zinc-700/70 bg-zinc-800 text-zinc-400"
       }`}
     >
       {tier}
@@ -40,16 +36,10 @@ export function TierBadge({ tier }: { tier: ApplicationTier }) {
   );
 }
 
-export function ResumeBadge({ version }: { version: ResumeVersion }) {
+export function ResumeBadge({ name }: { name: string }) {
   return (
-    <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${
-        version === "Version A"
-          ? "bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"
-          : "bg-teal-500/15 text-teal-300 border border-teal-500/30"
-      }`}
-    >
-      {version}
+    <span className="inline-flex max-w-[160px] items-center truncate rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2 py-0.5 text-xs font-medium text-indigo-300">
+      {name || "Default Resume"}
     </span>
   );
 }

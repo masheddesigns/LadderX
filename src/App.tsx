@@ -2,57 +2,57 @@ import { useEffect, useRef, useState } from "react";
 import {
   Building2,
   Download,
+  FileText,
   Kanban,
   LayoutDashboard,
   Plus,
-  RotateCcw,
   Table2,
+  Trash2,
   Upload,
 } from "lucide-react";
-import { INITIAL_APPLICATIONS, INITIAL_WATCHLIST } from "./data/seed";
-import type { JobApplication, TargetCompany } from "./types";
-import { exportApplicationsCsv, importNotionCsv } from "./utils/csv";
+import {
+  DEMO_APPLICATIONS,
+  DEMO_RESUMES,
+  DEMO_WATCHLIST,
+} from "./data/seed";
+import type { JobApplication, ResumeDocument, TargetCompany } from "./types";
+import { exportApplicationsCsv, importApplicationsCsv } from "./utils/csv";
 import { DashboardView } from "./components/DashboardView";
 import { TableView } from "./components/TableView";
 import { BoardView } from "./components/BoardView";
 import { WatchlistView } from "./components/WatchlistView";
+import { ResumesView } from "./components/ResumesView";
 import { ApplicationModal } from "./components/ApplicationModal";
 
-const STORAGE_KEY = "ladderx_job_tracker_v1";
-const WATCHLIST_KEY = "ladderx_job_watchlist_v1";
+const APPS_KEY = "ladderx_apps_v2";
+const RESUMES_KEY = "ladderx_resumes_v2";
+const WATCHLIST_KEY = "ladderx_watchlist_v2";
 
-type Tab = "dashboard" | "table" | "board" | "watchlist";
+type Tab = "dashboard" | "table" | "board" | "watchlist" | "resumes";
+
+function loadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed as T;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
 
 export default function App() {
-  const [applications, setApplications] = useState<JobApplication[]>(() => {
-    try {
-      const saved =
-        localStorage.getItem(STORAGE_KEY) ||
-        localStorage.getItem("sivek_job_tracker_v1");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return INITIAL_APPLICATIONS;
-  });
-
-  const [watchlist, setWatchlist] = useState<TargetCompany[]>(() => {
-    try {
-      const saved =
-        localStorage.getItem(WATCHLIST_KEY) ||
-        localStorage.getItem("sivek_job_watchlist_v1");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return INITIAL_WATCHLIST;
-  });
+  const [applications, setApplications] = useState<JobApplication[]>(() =>
+    loadJson(APPS_KEY, [])
+  );
+  const [resumes, setResumes] = useState<ResumeDocument[]>(() =>
+    loadJson(RESUMES_KEY, [])
+  );
+  const [watchlist, setWatchlist] = useState<TargetCompany[]>(() =>
+    loadJson(WATCHLIST_KEY, [])
+  );
 
   const [tab, setTab] = useState<Tab>("dashboard");
   const [editing, setEditing] = useState<JobApplication | null>(null);
@@ -62,11 +62,19 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(applications));
+      localStorage.setItem(APPS_KEY, JSON.stringify(applications));
     } catch {
       // ignore storage errors
     }
   }, [applications]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RESUMES_KEY, JSON.stringify(resumes));
+    } catch {
+      // ignore storage errors
+    }
+  }, [resumes]);
 
   useEffect(() => {
     try {
@@ -93,6 +101,19 @@ export default function App() {
     setApplications((prev) => prev.filter((p) => p.id !== id));
   };
 
+  const handleSaveResume = (resume: ResumeDocument) => {
+    setResumes((prev) => {
+      const exists = prev.some((r) => r.id === resume.id);
+      return exists
+        ? prev.map((r) => (r.id === resume.id ? resume : r))
+        : [...prev, resume];
+    });
+  };
+
+  const handleDeleteResume = (id: string) => {
+    setResumes((prev) => prev.filter((r) => r.id !== id));
+  };
+
   const handleQuickAction = (app: JobApplication) => {
     const nextFollowUp = new Date(Date.now() + 5 * 86400000)
       .toISOString()
@@ -114,15 +135,19 @@ export default function App() {
     const followUp = new Date(Date.now() + 5 * 86400000)
       .toISOString()
       .slice(0, 10);
+    const matchedResume = resumes.find(
+      (r) => r.id === company.preferredResumeId
+    );
     setIsNewDraft(true);
     setEditing({
       id: `app-${Date.now()}`,
       company: company.name,
-      position: "Product Designer",
+      position: "",
       status: "Applied",
       tier: "Tier 1",
-      resumeVersion: company.preferredTrack,
-      caseStudy: company.preferredTrack === "Version B" ? "RoseApp" : "Prompt ERP",
+      resumeId: matchedResume?.id ?? company.preferredResumeId,
+      resumeName: matchedResume?.name ?? company.preferredResumeName,
+      portfolioLink: matchedResume?.portfolioUrl ?? "",
       source: "Company Site",
       applicationUrl: company.careersUrl,
       dateApplied: today,
@@ -134,15 +159,59 @@ export default function App() {
     });
   };
 
-  const handleImportCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLoadDemo = () => {
+    setResumes(DEMO_RESUMES);
+    setApplications(DEMO_APPLICATIONS);
+    setWatchlist(DEMO_WATCHLIST);
+  };
+
+  const handleClearAll = () => {
+    if (
+      window.confirm(
+        "Clear all applications, resumes, and target companies from this browser?"
+      )
+    ) {
+      setApplications([]);
+      setResumes([]);
+      setWatchlist([]);
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
-    const imported = importNotionCsv(text);
-    if (imported.length > 0) {
-      setApplications((prev) => [...imported, ...prev]);
+    if (file.name.endsWith(".json")) {
+      try {
+        const data = JSON.parse(text);
+        if (Array.isArray(data.applications)) setApplications(data.applications);
+        if (Array.isArray(data.resumes)) setResumes(data.resumes);
+        if (Array.isArray(data.watchlist)) setWatchlist(data.watchlist);
+      } catch {
+        // ignore invalid json
+      }
+    } else {
+      const imported = importApplicationsCsv(text, resumes);
+      if (imported.length > 0) {
+        setApplications((prev) => [...imported, ...prev]);
+      }
     }
     e.target.value = "";
+  };
+
+  const handleExportBackup = () => {
+    const payload = JSON.stringify(
+      { applications, resumes, watchlist },
+      null,
+      2
+    );
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ladderx-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleExportCsv = () => {
@@ -151,14 +220,14 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `ladderx-tracker-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `ladderx-apps-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+      <header className="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-6 md:py-4">
           <div className="flex min-w-0 items-center gap-3">
             <img
@@ -168,10 +237,10 @@ export default function App() {
             />
             <div className="min-w-0">
               <h1 className="truncate text-base font-semibold tracking-tight text-zinc-100 md:text-lg">
-                LadderX · Job Tracker
+                LadderX
               </h1>
               <p className="hidden text-xs text-zinc-400 sm:block">
-                Sivek K Raveendran · Version A (Enterprise/AI) & Version B (Consumer/EdTech)
+                Resume Builder · JD Fit Scorer · Application Tracker
               </p>
             </div>
           </div>
@@ -180,47 +249,50 @@ export default function App() {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv"
-              onChange={handleImportCsv}
+              accept=".csv,.json"
+              onChange={handleImportFile}
               className="hidden"
             />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white md:px-3"
-              title="Import Notion CSV"
+              title="Import CSV or LadderX JSON backup"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Import Notion CSV</span>
+              <span className="hidden sm:inline">Import</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white md:px-3"
+              title="Download full JSON backup"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Backup</span>
             </button>
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white md:px-3"
-              title="Export CSV"
+              className="hidden items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white md:inline-flex"
+              title="Export Applications CSV"
             >
-              <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Export CSV</span>
+              CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className="hidden items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:border-zinc-700 hover:text-rose-300 sm:inline-flex"
+              title="Clear workspace"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => {
-                if (
-                  window.confirm(
-                    "Reset all applications to the default starter pipeline?"
-                  )
-                ) {
-                  setApplications(INITIAL_APPLICATIONS);
-                }
+                setIsNewDraft(false);
+                setIsCreating(true);
               }}
-              className="hidden items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 sm:inline-flex"
-              title="Reset to default starter pipeline"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsCreating(true)}
               className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -246,6 +318,18 @@ export default function App() {
           </button>
           <button
             type="button"
+            onClick={() => setTab("resumes")}
+            className={`inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition ${
+              tab === "resumes"
+                ? "border-indigo-500 text-zinc-100"
+                : "border-transparent text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Resumes ({resumes.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setTab("table")}
             className={`inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition ${
               tab === "table"
@@ -254,7 +338,7 @@ export default function App() {
             }`}
           >
             <Table2 className="h-3.5 w-3.5" />
-            All Applications ({applications.length})
+            Applications ({applications.length})
           </button>
           <button
             type="button"
@@ -266,7 +350,7 @@ export default function App() {
             }`}
           >
             <Kanban className="h-3.5 w-3.5" />
-            Status Board
+            Board
           </button>
           <button
             type="button"
@@ -278,39 +362,61 @@ export default function App() {
             }`}
           >
             <Building2 className="h-3.5 w-3.5" />
-            Target Companies ({watchlist.length})
+            Targets ({watchlist.length})
           </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-5 pb-24 md:px-6 md:py-6 md:pb-8">
+      <main className="mx-auto max-w-7xl px-4 py-5 pb-24 md:px-6 md:py-6 md:pb-8 print:p-0">
         {tab === "dashboard" && (
           <DashboardView
             applications={applications}
+            resumes={resumes}
             onSelect={(app) => {
               setIsNewDraft(false);
               setEditing(app);
             }}
             onQuickAction={handleQuickAction}
+            onNewApplication={() => {
+              setIsNewDraft(false);
+              setIsCreating(true);
+            }}
+            onOpenResumes={() => setTab("resumes")}
+            onLoadDemo={handleLoadDemo}
+          />
+        )}
+        {tab === "resumes" && (
+          <ResumesView
+            resumes={resumes}
+            onSaveResume={handleSaveResume}
+            onDeleteResume={handleDeleteResume}
           />
         )}
         {tab === "table" && (
           <TableView
             applications={applications}
-            onSelect={(app) => setEditing(app)}
+            resumes={resumes}
+            onSelect={(app) => {
+              setIsNewDraft(false);
+              setEditing(app);
+            }}
             onUpdate={handleUpdate}
           />
         )}
         {tab === "board" && (
           <BoardView
             applications={applications}
-            onSelect={(app) => setEditing(app)}
+            onSelect={(app) => {
+              setIsNewDraft(false);
+              setEditing(app);
+            }}
             onUpdate={handleUpdate}
           />
         )}
         {tab === "watchlist" && (
           <WatchlistView
             companies={watchlist}
+            resumes={resumes}
             onAdd={(c) => setWatchlist((prev) => [c, ...prev])}
             onMarkChecked={(id) => {
               const today = new Date().toISOString().slice(0, 10);
@@ -331,32 +437,42 @@ export default function App() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         <button
           type="button"
           onClick={() => setTab("dashboard")}
-          className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
+          className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
             tab === "dashboard" ? "text-indigo-400" : "text-zinc-400"
           }`}
         >
           <LayoutDashboard className="h-4 w-4" />
-          Dashboard
+          Home
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("resumes")}
+          className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
+            tab === "resumes" ? "text-indigo-400" : "text-zinc-400"
+          }`}
+        >
+          <FileText className="h-4 w-4" />
+          Resumes
         </button>
         <button
           type="button"
           onClick={() => setTab("table")}
-          className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
+          className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
             tab === "table" ? "text-indigo-400" : "text-zinc-400"
           }`}
         >
           <Table2 className="h-4 w-4" />
-          Apps ({applications.length})
+          Apps
         </button>
         <button
           type="button"
           onClick={() => setTab("board")}
-          className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
+          className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
             tab === "board" ? "text-indigo-400" : "text-zinc-400"
           }`}
         >
@@ -366,7 +482,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setTab("watchlist")}
-          className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
+          className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
             tab === "watchlist" ? "text-indigo-400" : "text-zinc-400"
           }`}
         >
@@ -378,6 +494,7 @@ export default function App() {
       {(isCreating || editing) && (
         <ApplicationModal
           initial={editing}
+          resumes={resumes}
           isNew={isCreating || isNewDraft}
           onClose={() => {
             setIsCreating(false);

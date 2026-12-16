@@ -2,9 +2,8 @@ import type {
   ApplicationSource,
   ApplicationStatus,
   ApplicationTier,
-  CaseStudyLink,
   JobApplication,
-  ResumeVersion,
+  ResumeDocument,
 } from "../types";
 
 function parseCsvLine(line: string): string[] {
@@ -56,17 +55,21 @@ function normalizeStatus(raw: string): ApplicationStatus {
 
 function inferSource(rawSource: string, rawUrl: string): ApplicationSource {
   const combined = `${rawSource} ${rawUrl}`.toLowerCase();
-  if (combined.includes("naukri")) return "Naukri";
   if (combined.includes("refer")) return "Referral";
   if (combined.includes("wellfound") || combined.includes("angel"))
     return "Wellfound";
+  if (combined.includes("indeed")) return "Indeed";
   if (combined.includes("linkedin")) return "LinkedIn";
   if (rawUrl.startsWith("http")) return "Company Site";
-  return "LinkedIn";
+  return "Other";
 }
 
-export function importNotionCsv(csvText: string): JobApplication[] {
+export function importApplicationsCsv(
+  csvText: string,
+  resumes: ResumeDocument[]
+): JobApplication[] {
   const lines = csvText
+    .replace(/^\uFEFF/, "")
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
@@ -87,6 +90,7 @@ export function importNotionCsv(csvText: string): JobApplication[] {
   const tierIdx = idx(["tier", "priority"]);
   const resumeIdx = idx(["resume"]);
   const followIdx = idx(["follow"]);
+  const portfolioIdx = idx(["portfolio", "case study"]);
 
   const items: JobApplication[] = [];
 
@@ -105,21 +109,24 @@ export function importNotionCsv(csvText: string): JobApplication[] {
       tierIdx >= 0 && cols[tierIdx]?.toLowerCase().includes("1")
         ? "Tier 1"
         : "Tier 2";
-    const resumeVersion: ResumeVersion =
-      resumeIdx >= 0 && cols[resumeIdx]?.toLowerCase().includes("b")
-        ? "Version B"
-        : "Version A";
-    const caseStudy: CaseStudyLink =
-      resumeVersion === "Version B" ? "RoseApp" : "Prompt ERP";
+
+    const rawResumeName = resumeIdx >= 0 ? cols[resumeIdx] ?? "" : "";
+    const matchedResume = resumes.find(
+      (r) => r.name.toLowerCase() === rawResumeName.toLowerCase()
+    );
 
     items.push({
       id: `csv-${Date.now()}-${i}`,
       company: rawCompany.startsWith("http") ? "Imported Role" : rawCompany,
-      position: rawPosition || "Product Designer",
+      position: rawPosition || "Role",
       status: normalizeStatus(statusIdx >= 0 ? cols[statusIdx] ?? "" : ""),
       tier,
-      resumeVersion,
-      caseStudy,
+      resumeId: matchedResume?.id ?? resumes[0]?.id ?? "",
+      resumeName: matchedResume?.name ?? (rawResumeName || "Default Resume"),
+      portfolioLink:
+        (portfolioIdx >= 0 ? cols[portfolioIdx] ?? "" : "") ||
+        matchedResume?.portfolioUrl ||
+        "",
       source: inferSource(rawSource, rawUrl),
       applicationUrl: isUrlInUrlCol
         ? rawUrl.startsWith("http")
@@ -154,7 +161,7 @@ export function exportApplicationsCsv(apps: JobApplication[]): string {
     "Status",
     "Tier",
     "Resume",
-    "Case Study",
+    "Portfolio Link",
     "Source",
     "Application URL",
     "Date Applied",
@@ -170,8 +177,8 @@ export function exportApplicationsCsv(apps: JobApplication[]): string {
       a.position,
       a.status,
       a.tier,
-      a.resumeVersion,
-      a.caseStudy,
+      a.resumeName,
+      a.portfolioLink,
       a.source,
       a.applicationUrl,
       a.dateApplied,

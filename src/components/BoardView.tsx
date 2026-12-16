@@ -65,7 +65,7 @@ export function BoardView({
                     {app.position}
                   </p>
                   <div className="mt-3 flex items-center justify-between">
-                    <ResumeBadge version={app.resumeVersion} />
+                    <ResumeBadge name={app.resumeName} />
                     {col !== "Offer" && (
                       <button
                         type="button"

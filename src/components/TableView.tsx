@@ -1,31 +1,30 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Search } from "lucide-react";
 import {
-  CASE_STUDY_URLS,
   STATUS_ORDER,
   type ApplicationStatus,
   type ApplicationTier,
   type JobApplication,
-  type ResumeVersion,
+  type ResumeDocument,
 } from "../types";
 import { ResumeBadge, TierBadge } from "./StatusBadge";
 
 interface TableViewProps {
   applications: JobApplication[];
+  resumes: ResumeDocument[];
   onSelect: (app: JobApplication) => void;
   onUpdate: (id: string, patch: Partial<JobApplication>) => void;
 }
 
 export function TableView({
   applications,
+  resumes,
   onSelect,
   onUpdate,
 }: TableViewProps) {
   const [query, setQuery] = useState("");
   const [tierFilter, setTierFilter] = useState<"ALL" | ApplicationTier>("ALL");
-  const [resumeFilter, setResumeFilter] = useState<"ALL" | ResumeVersion>(
-    "ALL"
-  );
+  const [resumeFilter, setResumeFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | ApplicationStatus>(
     "ALL"
   );
@@ -34,14 +33,11 @@ export function TableView({
     const q = query.trim().toLowerCase();
     return applications.filter((a) => {
       if (tierFilter !== "ALL" && a.tier !== tierFilter) return false;
-      if (resumeFilter !== "ALL" && a.resumeVersion !== resumeFilter)
-        return false;
+      if (resumeFilter !== "ALL" && a.resumeName !== resumeFilter) return false;
       if (statusFilter !== "ALL" && a.status !== statusFilter) return false;
       if (
         q &&
-        !`${a.company} ${a.position} ${a.source}`
-          .toLowerCase()
-          .includes(q)
+        !`${a.company} ${a.position} ${a.source}`.toLowerCase().includes(q)
       ) {
         return false;
       }
@@ -49,9 +45,15 @@ export function TableView({
     });
   }, [applications, query, tierFilter, resumeFilter, statusFilter]);
 
+  const resumeNames = Array.from(
+    new Set([
+      ...resumes.map((r) => r.name),
+      ...applications.map((a) => a.resumeName),
+    ])
+  ).filter(Boolean);
+
   return (
     <div className="space-y-4">
-      {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
@@ -78,14 +80,15 @@ export function TableView({
 
         <select
           value={resumeFilter}
-          onChange={(e) =>
-            setResumeFilter(e.target.value as "ALL" | ResumeVersion)
-          }
+          onChange={(e) => setResumeFilter(e.target.value)}
           className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 focus:border-indigo-500 focus:outline-none"
         >
           <option value="ALL">All Resumes</option>
-          <option value="Version A">Version A (Enterprise)</option>
-          <option value="Version B">Version B (Consumer)</option>
+          {resumeNames.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
         </select>
 
         <select
@@ -110,7 +113,7 @@ export function TableView({
           <div
             key={app.id}
             onClick={() => onSelect(app)}
-            className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-2.5"
+            className="cursor-pointer space-y-2.5 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -149,24 +152,26 @@ export function TableView({
                     </option>
                   ))}
                 </select>
-                <ResumeBadge version={app.resumeVersion} />
+                <ResumeBadge name={app.resumeName} />
               </div>
 
-              <a
-                href={CASE_STUDY_URLS[app.caseStudy]}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-indigo-300"
-              >
-                {app.caseStudy}
-                <ArrowUpRight className="h-3 w-3" />
-              </a>
+              {app.portfolioLink && (
+                <a
+                  href={app.portfolioLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs text-indigo-300"
+                >
+                  Portfolio
+                  <ArrowUpRight className="h-3 w-3" />
+                </a>
+              )}
             </div>
           </div>
         ))}
         {filtered.length === 0 && (
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-10 text-center text-sm text-zinc-500">
-            No applications match your filters.
+            No applications yet. Click Add or load Demo Data from the Dashboard.
           </div>
         )}
       </div>
@@ -180,7 +185,7 @@ export function TableView({
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Tier</th>
               <th className="px-4 py-3">Resume</th>
-              <th className="px-4 py-3">Case Study</th>
+              <th className="px-4 py-3">Portfolio Link</th>
               <th className="px-4 py-3">Source</th>
               <th className="px-4 py-3">Applied</th>
               <th className="px-4 py-3">Follow-Up</th>
@@ -230,21 +235,25 @@ export function TableView({
                   <TierBadge tier={app.tier} />
                 </td>
                 <td className="px-4 py-3">
-                  <ResumeBadge version={app.resumeVersion} />
+                  <ResumeBadge name={app.resumeName} />
                 </td>
                 <td
                   className="px-4 py-3"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <a
-                    href={CASE_STUDY_URLS[app.caseStudy]}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-indigo-300 hover:text-indigo-200"
-                  >
-                    {app.caseStudy}
-                    <ArrowUpRight className="h-3 w-3" />
-                  </a>
+                  {app.portfolioLink ? (
+                    <a
+                      href={app.portfolioLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-indigo-300 hover:text-indigo-200"
+                    >
+                      Open
+                      <ArrowUpRight className="h-3 w-3" />
+                    </a>
+                  ) : (
+                    <span className="text-xs text-zinc-500">—</span>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-xs text-zinc-400">
                   {app.source}

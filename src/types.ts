@@ -10,18 +10,67 @@ export type ApplicationStatus =
   | "Ghosted";
 
 export type ApplicationTier = "Tier 1" | "Tier 2";
-export type ResumeVersion = "Version A" | "Version B";
-export type CaseStudyLink =
-  | "Prompt ERP"
-  | "RoseApp"
-  | "GuideStar India"
-  | "Portfolio Home";
+
 export type ApplicationSource =
   | "LinkedIn"
-  | "Naukri"
   | "Company Site"
   | "Referral"
-  | "Wellfound";
+  | "Wellfound"
+  | "Indeed"
+  | "Other";
+
+export interface ResumeSkillGroup {
+  id: string;
+  label: string;
+  items: string;
+}
+
+export interface ResumeExperienceItem {
+  id: string;
+  company: string;
+  location: string;
+  role: string;
+  period: string;
+  subtitle: string;
+  bullets: string[];
+}
+
+export interface ResumeProjectItem {
+  id: string;
+  name: string;
+  description: string;
+  linkLabel: string;
+  linkUrl: string;
+}
+
+export interface ResumeEducationItem {
+  id: string;
+  degree: string;
+  school: string;
+  period: string;
+}
+
+export interface ResumeDocument {
+  id: string;
+  name: string; // e.g., "Master Resume", "Enterprise Variant"
+  fullName: string;
+  headline: string;
+  location: string;
+  phone: string;
+  email: string;
+  portfolioUrl: string;
+  linkedinUrl: string;
+  githubUrl: string;
+  summary: string;
+  skills: ResumeSkillGroup[];
+  languages: string;
+  experience: ResumeExperienceItem[];
+  projectsHeader: string;
+  projects: ResumeProjectItem[];
+  education: ResumeEducationItem[];
+  certifications: string[];
+  updatedAt: string;
+}
 
 export interface JobApplication {
   id: string;
@@ -29,8 +78,9 @@ export interface JobApplication {
   position: string;
   status: ApplicationStatus;
   tier: ApplicationTier;
-  resumeVersion: ResumeVersion;
-  caseStudy: CaseStudyLink;
+  resumeId: string;
+  resumeName: string;
+  portfolioLink: string;
   source: ApplicationSource;
   applicationUrl: string;
   dateApplied: string; // YYYY-MM-DD
@@ -46,7 +96,8 @@ export interface TargetCompany {
   id: string;
   name: string;
   careersUrl: string;
-  preferredTrack: ResumeVersion;
+  preferredResumeId: string;
+  preferredResumeName: string;
   focusNote: string;
   lastChecked: string; // YYYY-MM-DD or ""
 }
@@ -78,10 +129,3 @@ export const INTERVIEW_STATUSES: ApplicationStatus[] = [
   "Final",
   "Offer",
 ];
-
-export const CASE_STUDY_URLS: Record<CaseStudyLink, string> = {
-  "Prompt ERP": "https://sivek.vercel.app/projects/prompt-erp-modernization",
-  RoseApp: "https://sivek.vercel.app/projects/roseapp",
-  "GuideStar India": "https://sivek.vercel.app/projects/guidestar-india",
-  "Portfolio Home": "https://sivek.vercel.app",
-};

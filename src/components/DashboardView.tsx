@@ -4,24 +4,30 @@ import {
   Briefcase,
   CheckCircle2,
   Clock,
+  FileText,
+  Plus,
+  Sparkles,
   Target,
   TrendingUp,
 } from "lucide-react";
 import {
   ACTIVE_STATUSES,
-  CASE_STUDY_URLS,
   INTERVIEW_STATUSES,
   STATUS_ORDER,
   type ApplicationSource,
   type JobApplication,
-  type ResumeVersion,
+  type ResumeDocument,
 } from "../types";
 import { ResumeBadge, StatusBadge } from "./StatusBadge";
 
 interface DashboardViewProps {
   applications: JobApplication[];
+  resumes: ResumeDocument[];
   onSelect: (app: JobApplication) => void;
   onQuickAction: (app: JobApplication) => void;
+  onNewApplication: () => void;
+  onOpenResumes: () => void;
+  onLoadDemo: () => void;
 }
 
 function getTodayIso() {
@@ -36,9 +42,54 @@ function daysBetween(dateStr: string): number {
 
 export function DashboardView({
   applications,
+  resumes,
   onSelect,
   onQuickAction,
+  onNewApplication,
+  onOpenResumes,
+  onLoadDemo,
 }: DashboardViewProps) {
+  if (applications.length === 0) {
+    return (
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center sm:p-12">
+        <h2 className="text-xl font-semibold text-zinc-100">
+          Welcome to LadderX
+        </h2>
+        <p className="mx-auto mt-2 max-w-lg text-sm text-zinc-400">
+          Your clean, local-first workspace for building tailored resumes,
+          scoring job descriptions, and tracking every application in one place.
+        </p>
+
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={onOpenResumes}
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+          >
+            <FileText className="h-4 w-4 text-indigo-400" />
+            1. Create Your Resume
+          </button>
+          <button
+            type="button"
+            onClick={onNewApplication}
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-medium text-white hover:bg-indigo-500"
+          >
+            <Plus className="h-4 w-4" />
+            2. Add First Application
+          </button>
+          <button
+            type="button"
+            onClick={onLoadDemo}
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-700"
+          >
+            <Sparkles className="h-4 w-4 text-amber-400" />
+            Load Demo Data
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const today = getTodayIso();
 
   const totalApplied = applications.filter(
@@ -66,33 +117,36 @@ export function DashboardView({
     (a) => a.tier === "Tier 1" && ACTIVE_STATUSES.includes(a.status)
   );
 
-  const resumeStats = (["Version A", "Version B"] as ResumeVersion[]).map(
-    (ver) => {
-      const list = applications.filter((a) => a.resumeVersion === ver);
-      const sent = list.filter((a) => a.status !== "To Apply").length;
-      const hits = list.filter((a) =>
-        INTERVIEW_STATUSES.includes(a.status)
-      ).length;
-      return {
-        version: ver,
-        label:
-          ver === "Version A"
-            ? "Version A · Enterprise & AI"
-            : "Version B · Consumer & EdTech",
-        total: list.length,
-        sent,
-        hits,
-        rate: sent > 0 ? Math.round((hits / sent) * 100) : 0,
-      };
-    }
-  );
+  const resumeGroupNames = Array.from(
+    new Set([
+      ...resumes.map((r) => r.name),
+      ...applications.map((a) => a.resumeName || "Default Resume"),
+    ])
+  ).filter(Boolean);
+
+  const resumeStats = resumeGroupNames.map((name) => {
+    const list = applications.filter(
+      (a) => (a.resumeName || "Default Resume") === name
+    );
+    const sent = list.filter((a) => a.status !== "To Apply").length;
+    const hits = list.filter((a) =>
+      INTERVIEW_STATUSES.includes(a.status)
+    ).length;
+    return {
+      name,
+      total: list.length,
+      hits,
+      rate: sent > 0 ? Math.round((hits / sent) * 100) : 0,
+    };
+  });
 
   const sources: ApplicationSource[] = [
     "LinkedIn",
     "Company Site",
     "Referral",
-    "Naukri",
     "Wellfound",
+    "Indeed",
+    "Other",
   ];
   const sourceStats = sources
     .map((src) => {
@@ -169,9 +223,8 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Action Row: Follow-ups + Tier 1 Pipeline */}
+      {/* Action Row */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Follow-Ups Due */}
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -232,7 +285,6 @@ export function DashboardView({
           )}
         </section>
 
-        {/* Tier 1 Focus */}
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -259,7 +311,7 @@ export function DashboardView({
                       {app.company}
                     </span>
                     <StatusBadge status={app.status} />
-                    <ResumeBadge version={app.resumeVersion} />
+                    <ResumeBadge name={app.resumeName} />
                   </div>
                   <p className="mt-1 truncate text-xs text-zinc-400">
                     {app.position} ·{" "}
@@ -268,17 +320,18 @@ export function DashboardView({
                     </span>
                   </p>
                 </div>
-                <a
-                  href={CASE_STUDY_URLS[app.caseStudy]}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 hover:border-zinc-700 hover:text-white"
-                  title={`Open ${app.caseStudy} case study`}
-                >
-                  {app.caseStudy}
-                  <ArrowUpRight className="h-3 w-3" />
-                </a>
+                {app.portfolioLink && (
+                  <a
+                    href={app.portfolioLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 hover:border-zinc-700 hover:text-white"
+                  >
+                    Link
+                    <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                )}
               </div>
             ))}
           </div>
@@ -287,31 +340,28 @@ export function DashboardView({
 
       {/* Analytics Row */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Version A vs Version B */}
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
           <h2 className="text-sm font-semibold text-zinc-100">
-            Resume Performance (A vs B)
+            Resume Performance
           </h2>
           <p className="mt-0.5 text-xs text-zinc-500">
-            Track which framing gets more screens
+            Compare interview rate across your resume variants
           </p>
 
           <div className="mt-4 space-y-4">
             {resumeStats.map((item) => (
-              <div key={item.version} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-zinc-200">{item.label}</span>
-                  <span className="text-zinc-400">
-                    {item.total} total · {item.hits} interviews ({item.rate}%)
+              <div key={item.name} className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate font-medium text-zinc-200">
+                    {item.name}
+                  </span>
+                  <span className="shrink-0 text-zinc-400">
+                    {item.total} total · {item.hits} hits ({item.rate}%)
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
                   <div
-                    className={`h-full rounded-full ${
-                      item.version === "Version A"
-                        ? "bg-indigo-500"
-                        : "bg-teal-500"
-                    }`}
+                    className="h-full rounded-full bg-indigo-500"
                     style={{
                       width: `${Math.max(
                         6,
@@ -327,7 +377,6 @@ export function DashboardView({
           </div>
         </section>
 
-        {/* Source Breakdown */}
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
           <h2 className="text-sm font-semibold text-zinc-100">
             By Channel / Source
@@ -354,7 +403,6 @@ export function DashboardView({
           </div>
         </section>
 
-        {/* Pipeline Funnel */}
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
           <h2 className="text-sm font-semibold text-zinc-100">
             Pipeline Stages
