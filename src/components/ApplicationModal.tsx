@@ -1,6 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Copy, Sparkles, Trash2, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  ClipboardPaste,
+  Copy,
+  ImageUp,
+  Loader2,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   ALL_JOB_SOURCE_VALUES,
   JOB_SOURCE_GROUPS,
@@ -13,6 +24,12 @@ import {
   type JobApplication,
   type ResumeDocument,
 } from "../types";
+import {
+  extractTextFromScreenshot,
+  parseApplicationText,
+  parseApplicationUrl,
+  type ParsedApplicationFields,
+} from "../utils/applicationParser";
 import { analyzeJobDescription, type JdAnalysis } from "../utils/jdScorer";
 import { generateOutreachNote } from "../utils/outreach";
 
@@ -43,6 +60,14 @@ export function ApplicationModal({
   const defaultResume = resumes[0];
   const [analysis, setAnalysis] = useState<JdAnalysis | null>(null);
   const [copied, setCopied] = useState(false);
+  const [quickImportOpen, setQuickImportOpen] = useState(
+    Boolean(isNew && !initial)
+  );
+  const [quickText, setQuickText] = useState("");
+  const [extracting, setExtracting] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState<number | null>(null);
+  const [importNotice, setImportNotice] = useState("");
+  const screenshotInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<JobApplication>(
     initial ?? {
       id: `app-${Date.now()}`,
@@ -74,6 +99,85 @@ export function ApplicationModal({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
+
+  const applyParsedFields = (parsed: ParsedApplicationFields) => {
+    const filled: string[] = [];
+    setForm((prev) => {
+      const next = { ...prev };
+      if (parsed.company && !prev.company.trim()) {
+        next.company = parsed.company;
+        filled.push("Company");
+      }
+      if (parsed.position && !prev.position.trim()) {
+        next.position = parsed.position;
+        filled.push("Position");
+      }
+      if (parsed.source && parsed.source !== "Other") {
+        next.source = parsed.source;
+        filled.push("Source");
+      }
+      if (parsed.status) {
+        next.status = parsed.status;
+        filled.push("Status");
+      }
+      if (parsed.applicationUrl && !prev.applicationUrl.trim()) {
+        next.applicationUrl = parsed.applicationUrl;
+        filled.push("URL");
+      }
+      if (parsed.contactEmail && !prev.contactEmail.trim()) {
+        next.contactEmail = parsed.contactEmail;
+        filled.push("Email");
+      }
+      if (parsed.jdNotes && !prev.jdNotes.trim()) {
+        next.jdNotes = parsed.jdNotes;
+        filled.push("JD Notes");
+      }
+      return next;
+    });
+    setImportNotice(
+      filled.length > 0
+        ? `Extracted: ${filled.join(", ")}`
+        : "Parsed text — review or edit fields below."
+    );
+  };
+
+  const handleExtractFromText = async (textOverride?: string) => {
+    const target = (textOverride ?? quickText).trim();
+    if (!target) return;
+    setExtracting(true);
+    setImportNotice("");
+    try {
+      const parsed = await parseApplicationText(target);
+      applyParsedFields(parsed);
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleScanScreenshot = async (file: File | Blob) => {
+    setExtracting(true);
+    setOcrProgress(0);
+    setImportNotice("");
+    try {
+      const text = await extractTextFromScreenshot(file, (pct) =>
+        setOcrProgress(pct)
+      );
+      if (!text.trim()) {
+        setImportNotice("No readable text found in this screenshot.");
+        return;
+      }
+      setQuickText(text);
+      const parsed = await parseApplicationText(text);
+      applyParsedFields(parsed);
+    } catch {
+      setImportNotice(
+        "Could not scan screenshot. Try a clearer image or paste text directly."
+      );
+    } finally {
+      setExtracting(false);
+      setOcrProgress(null);
+    }
+  };
 
   const handleScoreJd = () => {
     if (!form.jdNotes.trim()) return;
@@ -152,7 +256,100 @@ export function ApplicationModal({
           onSubmit={handleSubmit}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex-1 space-y-4 overflow-y-auto p-6">
+          <div
+            onPaste={(e) => {
+              const items = Array.from(e.clipboardData?.items ?? []);
+              const imgItem = items.find((it) => it.type.startsWith("image/"));
+              if (imgItem) {
+                const blob = imgItem.getAsFile();
+                if (blob) {
+                  e.preventDefault();
+                  setQuickImportOpen(true);
+                  void handleScanScreenshot(blob);
+                }
+              }
+            }}
+            className="flex-1 space-y-4 overflow-y-auto p-6"
+          >
+            {/* Quick Import: Paste Text / Screenshot / URL */}
+            <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/5 p-3">
+              <button
+                type="button"
+                onClick={() => setQuickImportOpen((v) => !v)}
+                className="flex w-full items-center justify-between text-left"
+              >
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Quick Import (Paste Text or Screenshot)
+                </span>
+                {quickImportOpen ? (
+                  <ChevronUp className="h-4 w-4 text-indigo-300" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-indigo-300" />
+                )}
+              </button>
+
+              {quickImportOpen && (
+                <div className="mt-3 space-y-2.5">
+                  <input
+                    ref={screenshotInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleScanScreenshot(f);
+                      e.target.value = "";
+                    }}
+                    className="hidden"
+                  />
+                  <textarea
+                    rows={3}
+                    value={quickText}
+                    onChange={(e) => setQuickText(e.target.value)}
+                    placeholder="Paste job post, confirmation email, or press Ctrl+V / ⌘V with a screenshot..."
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={extracting || !quickText.trim()}
+                      onClick={() => void handleExtractFromText()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                    >
+                      {extracting && ocrProgress === null ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <ClipboardPaste className="h-3.5 w-3.5" />
+                      )}
+                      Extract Details
+                    </button>
+                    <button
+                      type="button"
+                      disabled={extracting}
+                      onClick={() => screenshotInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
+                    >
+                      {ocrProgress !== null ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
+                          Scanning {ocrProgress}%
+                        </>
+                      ) : (
+                        <>
+                          <ImageUp className="h-3.5 w-3.5 text-indigo-400" />
+                          Scan Screenshot
+                        </>
+                      )}
+                    </button>
+                    {importNotice && (
+                      <span className="text-[11px] font-medium text-emerald-300">
+                        {importNotice}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
@@ -354,9 +551,24 @@ export function ApplicationModal({
             <input
               type="url"
               value={form.applicationUrl}
-              onChange={(e) =>
-                setForm({ ...form, applicationUrl: e.target.value })
-              }
+              onChange={(e) => {
+                const val = e.target.value;
+                const hints = parseApplicationUrl(val);
+                setForm((prev) => ({
+                  ...prev,
+                  applicationUrl: val,
+                  source:
+                    hints.source && hints.source !== "Other"
+                      ? hints.source
+                      : prev.source,
+                  company: prev.company.trim()
+                    ? prev.company
+                    : hints.company || prev.company,
+                  position: prev.position.trim()
+                    ? prev.position
+                    : hints.position || prev.position,
+                }));
+              }}
               placeholder="https://..."
               className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none"
             />
