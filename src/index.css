@@ -62,6 +62,12 @@
     max-width: 100% !important;
     min-height: 0 !important;
     background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .print-keep-heading {
+    break-after: avoid;
+    page-break-after: avoid;
   }
 
   .print-avoid-break {

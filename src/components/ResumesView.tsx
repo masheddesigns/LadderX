@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ClipboardPaste,
   Copy,
@@ -28,7 +28,30 @@ export function ResumesView({
   const [importError, setImportError] = useState("");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pastedText, setPastedText] = useState("");
+  const [density, setDensity] = useState<"compact" | "standard" | "relaxed">(
+    "standard"
+  );
+  const [pageCount, setPageCount] = useState(1);
   const fileRef = useRef<HTMLInputElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+
+  const A4_HEIGHT_PX = 1123;
+
+  const active =
+    resumes.find((r) => r.id === selectedId) ?? resumes[0] ?? null;
+
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return;
+    const updatePages = () => {
+      const h = el.scrollHeight;
+      setPageCount(Math.max(1, Math.ceil(h / A4_HEIGHT_PX)));
+    };
+    updatePages();
+    const observer = new ResizeObserver(updatePages);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [active?.id, density, active]);
 
   const handleImportResumeFile = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -70,9 +93,6 @@ export function ResumesView({
     setPastedText("");
     setPasteOpen(false);
   };
-
-  const active =
-    resumes.find((r) => r.id === selectedId) ?? resumes[0] ?? null;
 
   const updateActive = (patch: Partial<ResumeDocument>) => {
     if (!active) return;
@@ -637,20 +657,59 @@ export function ResumesView({
 
         {/* Right: Live Google Docs-Style A4 Resume Sheet */}
         <div className="print-block lg:col-span-7">
-          <div className="no-print mb-2 flex items-center justify-between text-[11px] text-zinc-400">
-            <span>Live A4 Preview (multi-page ready)</span>
-            <span>Tip: Uncheck “Headers and footers” in Print dialog for a clean PDF</span>
-          </div>
-          <div className="print-only-sheet relative mx-auto min-h-[1123px] w-full max-w-[794px] rounded-xl border border-zinc-800 bg-white p-8 text-neutral-900 shadow-2xl sm:p-11">
-            {/* Subtle A4 Page Break Guides on Screen */}
-            <div
-              aria-hidden="true"
-              className="no-print pointer-events-none absolute inset-x-0 top-[1123px] border-t-2 border-dashed border-indigo-400/50"
-            >
-              <span className="absolute right-3 -top-2.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
-                Page 2 starts here (A4)
+          <div className="no-print mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+            <div className="flex items-center gap-2">
+              <span className="font-medium text-zinc-200">
+                A4 Preview · {pageCount} {pageCount === 1 ? "Page" : "Pages"}
               </span>
+              <span className="text-zinc-500">· Uncheck “Headers and footers” in Print</span>
             </div>
+            <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
+              {(["compact", "standard", "relaxed"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setDensity(mode)}
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-medium capitalize transition ${
+                    density === mode
+                      ? "bg-indigo-600 text-white"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div
+            ref={sheetRef}
+            style={{
+              minHeight: `${pageCount * A4_HEIGHT_PX}px`,
+            }}
+            className={`print-only-sheet relative mx-auto w-full max-w-[794px] rounded-xl border border-zinc-800 bg-white text-neutral-900 shadow-2xl ${
+              density === "compact"
+                ? "p-7 text-[10.5px] sm:p-9"
+                : density === "relaxed"
+                  ? "p-9 text-[12px] sm:p-12"
+                  : "p-8 text-[11.5px] sm:p-11"
+            }`}
+          >
+            {/* Google Docs-style A4 Page Break Dividers on Screen */}
+            {Array.from({ length: Math.max(0, pageCount - 1) }).map((_, idx) => {
+              const topPx = (idx + 1) * A4_HEIGHT_PX;
+              return (
+                <div
+                  key={idx}
+                  aria-hidden="true"
+                  style={{ top: `${topPx}px` }}
+                  className="no-print pointer-events-none absolute inset-x-0 z-10 flex items-center justify-between border-y border-zinc-800 bg-zinc-950/95 px-4 py-1 text-[10px] font-medium text-zinc-300"
+                >
+                  <span>End of Page {idx + 1} (A4)</span>
+                  <span className="text-indigo-400">Page {idx + 2} ↓</span>
+                </div>
+              );
+            })}
             {/* Header */}
             <header>
               <h1 className="text-2xl font-bold tracking-tight text-neutral-950 uppercase">
@@ -762,36 +821,40 @@ export function ResumesView({
             {/* Work Experience */}
             {active.experience.some((e) => e.company || e.role) && (
               <section className="mt-4">
-                <h2 className="border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
+                <h2 className="print-keep-heading border-b border-neutral-300 pb-0.5 text-[11px] font-bold tracking-wider text-neutral-900 uppercase">
                   Work Experience
                 </h2>
                 <div className="mt-2 space-y-3">
                   {active.experience
                     .filter((e) => e.company || e.role)
                     .map((exp) => (
-                      <div key={exp.id} className="print-avoid-break">
-                        <div className="text-[12px] font-bold text-neutral-950">
-                          {exp.company}
-                          {exp.location ? ` · ${exp.location}` : ""}
+                      <div key={exp.id}>
+                        <div className="print-keep-heading">
+                          <div className="text-[12px] font-bold text-neutral-950">
+                            {exp.company}
+                            {exp.location ? ` · ${exp.location}` : ""}
+                          </div>
+                          <div className="flex items-baseline justify-between text-[11.5px]">
+                            <span className="font-semibold text-neutral-900">
+                              {exp.role}
+                            </span>
+                            <span className="text-[11px] text-neutral-500">
+                              {exp.period}
+                            </span>
+                          </div>
+                          {exp.subtitle && (
+                            <p className="mt-0.5 text-[11px] italic text-neutral-600">
+                              {exp.subtitle}
+                            </p>
+                          )}
                         </div>
-                        <div className="flex items-baseline justify-between text-[11.5px]">
-                          <span className="font-semibold text-neutral-900">
-                            {exp.role}
-                          </span>
-                          <span className="text-[11px] text-neutral-500">
-                            {exp.period}
-                          </span>
-                        </div>
-                        {exp.subtitle && (
-                          <p className="mt-0.5 text-[11px] italic text-neutral-600">
-                            {exp.subtitle}
-                          </p>
-                        )}
                         <ul className="mt-1 list-disc space-y-1 pl-4 text-[11.5px] leading-snug text-neutral-800">
                           {exp.bullets
                             .filter((b) => b.trim())
                             .map((b, idx) => (
-                              <li key={idx}>{b}</li>
+                              <li key={idx} className="print-avoid-break">
+                                {b}
+                              </li>
                             ))}
                         </ul>
                       </div>
