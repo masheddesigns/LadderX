@@ -17,7 +17,8 @@ export type ApplicationSource =
   | "Referral"
   | "Wellfound"
   | "Indeed"
-  | "Other";
+  | "Other"
+  | (string & {});
 
 export interface ResumeSkillGroup {
   id: string;

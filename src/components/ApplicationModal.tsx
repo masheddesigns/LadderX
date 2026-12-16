@@ -221,23 +221,52 @@ export function ApplicationModal({
               <label className="mb-1 block text-xs font-medium text-zinc-400">
                 Source
               </label>
-              <select
-                value={form.source}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    source: e.target.value as ApplicationSource,
-                  })
-                }
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-              >
-                <option value="LinkedIn">LinkedIn</option>
-                <option value="Company Site">Company Site</option>
-                <option value="Referral">Referral</option>
-                <option value="Wellfound">Wellfound</option>
-                <option value="Indeed">Indeed</option>
-                <option value="Other">Other</option>
-              </select>
+              {(() => {
+                const presets = [
+                  "LinkedIn",
+                  "Company Site",
+                  "Referral",
+                  "Wellfound",
+                  "Indeed",
+                ];
+                const isOther = !presets.includes(form.source);
+                return (
+                  <div className="space-y-2">
+                    <select
+                      value={isOther ? "Other" : form.source}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          source: e.target.value as ApplicationSource,
+                        })
+                      }
+                      className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                    >
+                      <option value="LinkedIn">LinkedIn</option>
+                      <option value="Company Site">Company Site</option>
+                      <option value="Referral">Referral</option>
+                      <option value="Wellfound">Wellfound</option>
+                      <option value="Indeed">Indeed</option>
+                      <option value="Other">Other</option>
+                    </select>
+                    {isOther && (
+                      <input
+                        type="text"
+                        value={form.source === "Other" ? "" : form.source}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            source: (e.target.value ||
+                              "Other") as ApplicationSource,
+                          })
+                        }
+                        placeholder="Specify source (e.g. Recruiter DM, YC, X)"
+                        className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                      />
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
