@@ -721,6 +721,7 @@ export default function App() {
               else void handleGoogleSignIn();
             }}
             onSignOut={handleGoogleSignOut}
+            onClearAll={handleClearAll}
             onOpenPrivacy={() => setPrivacyOpen(true)}
             onOpenTerms={() => setTermsOpen(true)}
             onClose={() => setSupportOpen(false)}

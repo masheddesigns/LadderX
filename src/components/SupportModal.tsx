@@ -13,6 +13,7 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Trash2,
   X,
 } from "lucide-react";
 import pkg from "../../package.json";
@@ -32,6 +33,7 @@ interface SupportModalProps {
   onSignIn: () => void;
   onSyncNow: () => void;
   onSignOut: () => void;
+  onClearAll: () => void;
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
   onClose: () => void;
@@ -52,6 +54,7 @@ export function SupportModal({
   onSignIn,
   onSyncNow,
   onSignOut,
+  onClearAll,
   onOpenPrivacy,
   onOpenTerms,
   onClose,
@@ -285,13 +288,28 @@ export function SupportModal({
         </div>
 
         {/* Local Storage Snapshot */}
-        <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5 text-xs text-zinc-300">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
-          <span className="tabular-nums">
-            Local Workspace: <strong>{counts.resumes}</strong> resumes ·{" "}
-            <strong>{counts.applications}</strong> applications ·{" "}
-            <strong>{counts.watchlist}</strong> targets
-          </span>
+        <div className="mt-4 flex items-center justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5 text-xs text-zinc-300">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
+            <span className="truncate tabular-nums">
+              Local: <strong>{counts.resumes}</strong> resumes ·{" "}
+              <strong>{counts.applications}</strong> apps ·{" "}
+              <strong>{counts.watchlist}</strong> targets
+            </span>
+          </div>
+          {(counts.resumes > 0 ||
+            counts.applications > 0 ||
+            counts.watchlist > 0) && (
+            <button
+              type="button"
+              onClick={onClearAll}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] font-medium text-rose-300 hover:bg-rose-500/20"
+              title="Delete all resumes, applications, and targets"
+            >
+              <Trash2 className="h-3 w-3" />
+              Delete All
+            </button>
+          )}
         </div>
 
         {/* Action Links */}
