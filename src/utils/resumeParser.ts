@@ -11,17 +11,41 @@ import type {
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export async function extractTextFromFile(file: File): Promise<string> {
+export interface ExtractedResumeData {
+  text: string;
+  urls: string[];
+}
+
+export async function extractTextFromFile(
+  file: File
+): Promise<ExtractedResumeData> {
   const lower = file.name.toLowerCase();
 
   if (lower.endsWith(".pdf")) {
     const buffer = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
     const pages: string[] = [];
+    const urls: string[] = [];
 
     for (let p = 1; p <= pdf.numPages; p++) {
       const page = await pdf.getPage(p);
-      const content = await page.getTextContent();
+      const [content, annotations] = await Promise.all([
+        page.getTextContent(),
+        page.getAnnotations(),
+      ]);
+
+      for (const annot of annotations) {
+        if (
+          annot &&
+          typeof annot === "object" &&
+          "url" in annot &&
+          typeof annot.url === "string" &&
+          annot.url.trim()
+        ) {
+          urls.push(annot.url.trim());
+        }
+      }
+
       const lines: string[] = [];
       let currentLine = "";
       let lastY: number | null = null;
@@ -46,16 +70,25 @@ export async function extractTextFromFile(file: File): Promise<string> {
       pages.push(lines.join("\n"));
     }
 
-    return pages.join("\n");
+    return { text: pages.join("\n"), urls: [...new Set(urls)] };
   }
 
   if (lower.endsWith(".docx")) {
     const buffer = await file.arrayBuffer();
-    const res = await mammoth.extractRawText({ arrayBuffer: buffer });
-    return res.value || "";
+    const [rawRes, htmlRes] = await Promise.all([
+      mammoth.extractRawText({ arrayBuffer: buffer }),
+      mammoth.convertToHtml({ arrayBuffer: buffer }),
+    ]);
+    const hrefMatches = Array.from(
+      (htmlRes.value || "").matchAll(/href="([^"]+)"/gi)
+    ).map((m) => m[1]);
+    return {
+      text: rawRes.value || "",
+      urls: [...new Set(hrefMatches)],
+    };
   }
 
-  return await file.text();
+  return { text: await file.text(), urls: [] };
 }
 
 type SectionKey =
@@ -95,7 +128,8 @@ const DATE_RANGE_RE =
 
 export function parseResumeText(
   rawText: string,
-  variantName = "Imported Resume"
+  variantName = "Imported Resume",
+  extractedUrls: string[] = []
 ): ResumeDocument {
   const doc = createBlankResume(variantName);
   const lines = rawText
@@ -126,25 +160,41 @@ export function parseResumeText(
 
   // 1. Header fields
   const headerText = buckets.header.join(" ");
-  const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+  const textUrls = rawText.match(/https?:\/\/[^\s)]+/gi) ?? [];
+  const allUrls = [...new Set([...extractedUrls, ...textUrls])];
+
+  const emailMatch = rawText.match(
+    /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
+  );
+  const mailtoUrl = allUrls.find((u) => u.toLowerCase().startsWith("mailto:"));
   if (emailMatch) doc.email = emailMatch[0];
+  else if (mailtoUrl) doc.email = mailtoUrl.replace(/^mailto:/i, "");
 
   const phoneMatch = rawText.match(/(\+?\d[\d\s\-()]{8,16}\d)/);
   if (phoneMatch) doc.phone = phoneMatch[1].trim();
 
-  const linkedinMatch = rawText.match(/https?:\/\/(?:www\.)?linkedin\.com\/in\/[^\s)]+/i);
-  if (linkedinMatch) doc.linkedinUrl = linkedinMatch[0];
-
-  const githubMatch = rawText.match(/https?:\/\/(?:www\.)?github\.com\/[^\s)]+/i);
-  if (githubMatch) doc.githubUrl = githubMatch[0];
-
-  const allUrls = rawText.match(/https?:\/\/[^\s)]+/gi) ?? [];
-  const otherUrl = allUrls.find(
-    (u) =>
-      !u.toLowerCase().includes("linkedin.com") &&
-      !u.toLowerCase().includes("github.com")
+  const linkedinUrl = allUrls.find((u) =>
+    u.toLowerCase().includes("linkedin.com/in/")
   );
-  if (otherUrl) doc.portfolioUrl = otherUrl;
+  if (linkedinUrl) doc.linkedinUrl = linkedinUrl;
+
+  const githubUrl = allUrls.find((u) =>
+    u.toLowerCase().includes("github.com/")
+  );
+  if (githubUrl) doc.githubUrl = githubUrl;
+
+  const portfolioUrl = allUrls.find((u) => {
+    const l = u.toLowerCase();
+    return (
+      l.startsWith("http") &&
+      !l.includes("linkedin.com") &&
+      !l.includes("github.com") &&
+      !l.includes("play.google.com") &&
+      !l.includes("coursera.org") &&
+      !l.includes("internshala.com")
+    );
+  });
+  if (portfolioUrl) doc.portfolioUrl = portfolioUrl;
 
   if (buckets.header[0]) {
     doc.fullName = buckets.header[0];

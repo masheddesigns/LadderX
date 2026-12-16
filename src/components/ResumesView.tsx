@@ -46,14 +46,18 @@ export function ResumesView({
     setImporting(true);
     setImportError("");
     try {
-      const rawText = await extractTextFromFile(file);
+      const { text: rawText, urls } = await extractTextFromFile(file);
       if (!rawText.trim()) {
         setImportError(
           "Could not extract text from this file (it may be a scanned image PDF). Try Paste Text instead."
         );
       } else {
         const baseName = file.name.replace(/\.(pdf|docx|txt|md)$/i, "");
-        const parsed = parseResumeText(rawText, baseName || "Imported Resume");
+        const parsed = parseResumeText(
+          rawText,
+          baseName || "Imported Resume",
+          urls
+        );
         onSaveResume(parsed);
         setSelectedId(parsed.id);
       }
