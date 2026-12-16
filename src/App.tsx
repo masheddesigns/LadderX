@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   Building2,
+  Cloud,
   Download,
   FileText,
   HelpCircle,
@@ -19,6 +20,13 @@ import {
 } from "./data/seed";
 import type { JobApplication, ResumeDocument, TargetCompany } from "./types";
 import { exportApplicationsCsv, importApplicationsCsv } from "./utils/csv";
+import {
+  fetchGoogleUserProfile,
+  loadFromGoogleDrive,
+  requestGoogleAccessToken,
+  saveToGoogleDrive,
+  type GoogleUserProfile,
+} from "./utils/googleDriveSync";
 import { DashboardView } from "./components/DashboardView";
 import { TableView } from "./components/TableView";
 import { BoardView } from "./components/BoardView";
@@ -26,6 +34,8 @@ import { WatchlistView } from "./components/WatchlistView";
 import { ResumesView } from "./components/ResumesView";
 import { ApplicationModal } from "./components/ApplicationModal";
 import { SupportModal } from "./components/SupportModal";
+import { PrivacyModal } from "./components/PrivacyModal";
+import { TermsModal } from "./components/TermsModal";
 
 const APPS_KEY = "ladderx_apps_v2";
 const RESUMES_KEY = "ladderx_resumes_v2";
@@ -62,7 +72,35 @@ export default function App() {
   const [isCreating, setIsCreating] = useState(false);
   const [isNewDraft, setIsNewDraft] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      window.location.pathname === "/privacy" ||
+      window.location.hash === "#privacy"
+    );
+  });
+  const [termsOpen, setTermsOpen] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      window.location.pathname === "/terms" || window.location.hash === "#terms"
+    );
+  });
+  const [googleToken, setGoogleToken] = useState<string>("");
+  const [googleUser, setGoogleUser] = useState<GoogleUserProfile | null>(() => {
+    try {
+      const raw = localStorage.getItem("ladderx_google_user");
+      return raw ? (JSON.parse(raw) as GoogleUserProfile) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [syncStatus, setSyncStatus] = useState<
+    "idle" | "syncing" | "synced" | "error"
+  >("idle");
+  const [lastSyncedAt, setLastSyncedAt] = useState("");
+  const [syncError, setSyncError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const skipNextAutoSync = useRef(false);
 
   useEffect(() => {
     try {
@@ -87,6 +125,83 @@ export default function App() {
       // ignore storage errors
     }
   }, [watchlist]);
+
+  const performDriveSave = async (token: string) => {
+    setSyncStatus("syncing");
+    setSyncError("");
+    try {
+      await saveToGoogleDrive(token, {
+        applications,
+        resumes,
+        watchlist,
+        updatedAt: new Date().toISOString(),
+      });
+      setSyncStatus("synced");
+      setLastSyncedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Sync failed";
+      if (msg === "TOKEN_EXPIRED") {
+        setGoogleToken("");
+        setSyncError("Session expired — click Sign in to reconnect.");
+      } else {
+        setSyncError(msg);
+      }
+      setSyncStatus("error");
+    }
+  };
+
+  useEffect(() => {
+    if (!googleToken) return;
+    if (skipNextAutoSync.current) {
+      skipNextAutoSync.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      void performDriveSave(googleToken);
+    }, 1400);
+    return () => clearTimeout(timer);
+  }, [applications, resumes, watchlist, googleToken]);
+
+  const handleGoogleSignIn = async () => {
+    setSyncStatus("syncing");
+    setSyncError("");
+    try {
+      const token = await requestGoogleAccessToken(googleUser ? "" : "consent");
+      const profile = await fetchGoogleUserProfile(token);
+      setGoogleToken(token);
+      setGoogleUser(profile);
+      localStorage.setItem("ladderx_google_user", JSON.stringify(profile));
+
+      const cloud = await loadFromGoogleDrive(token);
+      const localEmpty =
+        applications.length === 0 &&
+        resumes.length === 0 &&
+        watchlist.length === 0;
+
+      if (cloud && (localEmpty || window.confirm("Found existing LadderX data in your Google Drive. Load it now? (Cancel to keep local data and update Drive)"))) {
+        skipNextAutoSync.current = true;
+        if (Array.isArray(cloud.applications)) setApplications(cloud.applications);
+        if (Array.isArray(cloud.resumes)) setResumes(cloud.resumes);
+        if (Array.isArray(cloud.watchlist)) setWatchlist(cloud.watchlist);
+        setSyncStatus("synced");
+        setLastSyncedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+      } else {
+        await performDriveSave(token);
+      }
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : "Google Sign-In failed");
+      setSyncStatus("error");
+    }
+  };
+
+  const handleGoogleSignOut = () => {
+    setGoogleToken("");
+    setGoogleUser(null);
+    setSyncStatus("idle");
+    setLastSyncedAt("");
+    setSyncError("");
+    localStorage.removeItem("ladderx_google_user");
+  };
 
   const handleSave = (app: JobApplication) => {
     setApplications((prev) => {
@@ -292,6 +407,37 @@ export default function App() {
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
+            {googleUser && googleToken ? (
+              <button
+                type="button"
+                onClick={() => setSupportOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-zinc-700"
+                title={`Signed in as ${googleUser.email}`}
+              >
+                {googleUser.picture ? (
+                  <img
+                    src={googleUser.picture}
+                    alt={googleUser.name}
+                    className="h-4 w-4 rounded-full"
+                  />
+                ) : (
+                  <Cloud className="h-3.5 w-3.5 text-emerald-400" />
+                )}
+                <span className="hidden sm:inline">
+                  {syncStatus === "syncing" ? "Syncing..." : "Synced"}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleGoogleSignIn()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-indigo-500/50 hover:text-white"
+                title="Sign in with Google to sync via Google Drive"
+              >
+                <Cloud className="h-3.5 w-3.5 text-indigo-400" />
+                <span className="hidden sm:inline">Sign in</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSupportOpen(true)}
@@ -471,6 +617,26 @@ export default function App() {
             Report Bug
           </a>
           <a
+            href="/privacy"
+            onClick={(e) => {
+              e.preventDefault();
+              setPrivacyOpen(true);
+            }}
+            className="hover:text-zinc-300"
+          >
+            Privacy Policy
+          </a>
+          <a
+            href="/terms"
+            onClick={(e) => {
+              e.preventDefault();
+              setTermsOpen(true);
+            }}
+            className="hover:text-zinc-300"
+          >
+            Terms
+          </a>
+          <a
             href="mailto:mashingdesigns@gmail.com?subject=LadderX%20Support"
             className="hover:text-zinc-300"
           >
@@ -544,7 +710,51 @@ export default function App() {
               applications: applications.length,
               watchlist: watchlist.length,
             }}
+            user={googleUser}
+            syncStatus={syncStatus}
+            lastSyncedAt={lastSyncedAt}
+            syncError={syncError}
+            onSignIn={() => void handleGoogleSignIn()}
+            onSyncNow={() => {
+              if (googleToken) void performDriveSave(googleToken);
+              else void handleGoogleSignIn();
+            }}
+            onSignOut={handleGoogleSignOut}
+            onOpenPrivacy={() => setPrivacyOpen(true)}
+            onOpenTerms={() => setTermsOpen(true)}
             onClose={() => setSupportOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {privacyOpen && (
+          <PrivacyModal
+            onClose={() => {
+              setPrivacyOpen(false);
+              if (
+                window.location.pathname === "/privacy" ||
+                window.location.hash === "#privacy"
+              ) {
+                window.history.replaceState(null, "", "/");
+              }
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {termsOpen && (
+          <TermsModal
+            onClose={() => {
+              setTermsOpen(false);
+              if (
+                window.location.pathname === "/terms" ||
+                window.location.hash === "#terms"
+              ) {
+                window.history.replaceState(null, "", "/");
+              }
+            }}
           />
         )}
       </AnimatePresence>

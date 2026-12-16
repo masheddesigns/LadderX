@@ -3,13 +3,17 @@ import { motion } from "framer-motion";
 import {
   Bug,
   Check,
+  Cloud,
   Copy,
   ExternalLink,
   Github,
+  LogOut,
   Mail,
+  RefreshCw,
   ShieldCheck,
   X,
 } from "lucide-react";
+import type { GoogleUserProfile } from "../utils/googleDriveSync";
 
 interface SupportModalProps {
   counts: {
@@ -17,6 +21,15 @@ interface SupportModalProps {
     applications: number;
     watchlist: number;
   };
+  user: GoogleUserProfile | null;
+  syncStatus: "idle" | "syncing" | "synced" | "error";
+  lastSyncedAt: string;
+  syncError: string;
+  onSignIn: () => void;
+  onSyncNow: () => void;
+  onSignOut: () => void;
+  onOpenPrivacy: () => void;
+  onOpenTerms: () => void;
   onClose: () => void;
 }
 
@@ -24,7 +37,19 @@ const GITHUB_URL = "https://github.com/masheddesigns/LadderX";
 const BUG_URL = "https://github.com/masheddesigns/LadderX/issues/new";
 const SUPPORT_EMAIL = "mashingdesigns@gmail.com";
 
-export function SupportModal({ counts, onClose }: SupportModalProps) {
+export function SupportModal({
+  counts,
+  user,
+  syncStatus,
+  lastSyncedAt,
+  syncError,
+  onSignIn,
+  onSyncNow,
+  onSignOut,
+  onOpenPrivacy,
+  onOpenTerms,
+  onClose,
+}: SupportModalProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -93,6 +118,92 @@ export function SupportModal({ counts, onClose }: SupportModalProps) {
           against job descriptions, export clean multi-page A4 PDFs, and track
           applications—all stored privately in your browser.
         </p>
+
+        {/* Google Drive Sync / Account Card */}
+        <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3.5 text-xs">
+          {user ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {user.picture ? (
+                    <img
+                      src={user.picture}
+                      alt={user.name}
+                      className="h-8 w-8 rounded-full border border-zinc-700"
+                    />
+                  ) : (
+                    <Cloud className="h-5 w-5 text-indigo-400" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-zinc-100">
+                      {user.name}
+                    </div>
+                    <div className="truncate text-[11px] text-zinc-400">
+                      {user.email}
+                    </div>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                  {syncStatus === "syncing"
+                    ? "Syncing..."
+                    : syncStatus === "error"
+                      ? "Sync issue"
+                      : "Drive Connected"}
+                </span>
+              </div>
+              {syncError && (
+                <p className="text-[11px] text-rose-300">{syncError}</p>
+              )}
+              <div className="flex items-center justify-between gap-2 border-t border-zinc-800 pt-2.5">
+                <span className="text-[11px] text-zinc-500">
+                  {lastSyncedAt
+                    ? `Last synced: ${lastSyncedAt}`
+                    : "Auto-syncs to Google Drive"}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onSyncNow}
+                    disabled={syncStatus === "syncing"}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${syncStatus === "syncing" ? "animate-spin" : ""}`}
+                    />
+                    Sync Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-800 px-2 py-1 text-[11px] text-zinc-400 hover:text-rose-300"
+                    title="Sign out"
+                  >
+                    <LogOut className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="font-medium text-zinc-100">
+                  Google Drive Cloud Sync
+                </div>
+                <div className="text-[11px] text-zinc-400">
+                  Sync resumes &amp; tracker privately across devices
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+              >
+                <Cloud className="h-3.5 w-3.5" />
+                Sign in
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Local Storage Snapshot */}
         <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5 text-xs text-zinc-300">
@@ -177,6 +288,31 @@ export function SupportModal({ counts, onClose }: SupportModalProps) {
                   Copy
                 </>
               )}
+            </button>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center justify-between border-t border-zinc-800/80 pt-3 text-[11px] text-zinc-500">
+          <span>Privacy-first · No tracking</span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenPrivacy();
+              }}
+              className="text-indigo-400 hover:underline"
+            >
+              Privacy Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenTerms();
+              }}
+              className="text-indigo-400 hover:underline"
+            >
+              Terms
             </button>
           </div>
         </div>
