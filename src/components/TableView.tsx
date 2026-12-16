@@ -7,7 +7,7 @@ import {
   type JobApplication,
   type ResumeDocument,
 } from "../types";
-import { ResumeBadge, TierBadge } from "./StatusBadge";
+import { ResumeBadge, STATUS_STYLES, TierBadge } from "./StatusBadge";
 
 interface TableViewProps {
   applications: JobApplication[];
@@ -144,7 +144,7 @@ export function TableView({
                       status: e.target.value as ApplicationStatus,
                     })
                   }
-                  className="min-h-[36px] rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-200 focus:border-indigo-500 focus:outline-none"
+                  className={`min-h-[36px] rounded-full border px-2.5 py-1 text-xs font-medium focus:border-indigo-500 focus:outline-none ${STATUS_STYLES[app.status]}`}
                 >
                   {STATUS_ORDER.map((s) => (
                     <option key={s} value={s}>
@@ -222,7 +222,7 @@ export function TableView({
                         status: e.target.value as ApplicationStatus,
                       })
                     }
-                    className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-200 focus:border-indigo-500 focus:outline-none"
+                    className={`rounded-full border px-2.5 py-1 text-xs font-medium focus:border-indigo-500 focus:outline-none ${STATUS_STYLES[app.status]}`}
                   >
                     {STATUS_ORDER.map((s) => (
                       <option key={s} value={s}>
