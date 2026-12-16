@@ -4,6 +4,7 @@ import {
   Building2,
   Download,
   FileText,
+  HelpCircle,
   Kanban,
   LayoutDashboard,
   Plus,
@@ -24,6 +25,7 @@ import { BoardView } from "./components/BoardView";
 import { WatchlistView } from "./components/WatchlistView";
 import { ResumesView } from "./components/ResumesView";
 import { ApplicationModal } from "./components/ApplicationModal";
+import { SupportModal } from "./components/SupportModal";
 
 const APPS_KEY = "ladderx_apps_v2";
 const RESUMES_KEY = "ladderx_resumes_v2";
@@ -59,6 +61,7 @@ export default function App() {
   const [editing, setEditing] = useState<JobApplication | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isNewDraft, setIsNewDraft] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -289,6 +292,15 @@ export default function App() {
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
+            <button
+              type="button"
+              onClick={() => setSupportOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white"
+              title="About, GitHub, Report Bug & Support"
+              aria-label="About and Support"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+            </button>
             <motion.button
               whileTap={{ scale: 0.97 }}
               type="button"
@@ -432,6 +444,41 @@ export default function App() {
         </AnimatePresence>
       </main>
 
+      <footer className="no-print mx-auto hidden max-w-7xl items-center justify-between border-t border-zinc-800/70 px-6 py-4 text-xs text-zinc-500 md:flex">
+        <span>LadderX · Local-first Resume Builder &amp; Job Tracker</span>
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => setSupportOpen(true)}
+            className="hover:text-zinc-300"
+          >
+            About
+          </button>
+          <a
+            href="https://github.com/masheddesigns/LadderX"
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-zinc-300"
+          >
+            GitHub
+          </a>
+          <a
+            href="https://github.com/masheddesigns/LadderX/issues/new"
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-zinc-300"
+          >
+            Report Bug
+          </a>
+          <a
+            href="mailto:mashingdesigns@gmail.com?subject=LadderX%20Support"
+            className="hover:text-zinc-300"
+          >
+            Email Support
+          </a>
+        </div>
+      </footer>
+
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
@@ -488,6 +535,19 @@ export default function App() {
           Targets
         </button>
       </nav>
+
+      <AnimatePresence>
+        {supportOpen && (
+          <SupportModal
+            counts={{
+              resumes: resumes.length,
+              applications: applications.length,
+              watchlist: watchlist.length,
+            }}
+            onClose={() => setSupportOpen(false)}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {(isCreating || editing) && (
