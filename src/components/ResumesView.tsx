@@ -572,20 +572,24 @@ export function ResumesView({
               </option>
             ))}
           </select>
-          <AnimatePresence>
-            {justSaved && (
-              <motion.span
-                initial={{ opacity: 0, scale: 0.92 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.92 }}
-                transition={{ duration: 0.15 }}
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300"
-              >
-                <CheckCircle2 className="h-3 w-3" />
-                Saved
-              </motion.span>
-            )}
-          </AnimatePresence>
+          <motion.span
+            key={justSaved ? "saved-flash" : "saved-idle"}
+            initial={justSaved ? { scale: 0.92, opacity: 0.7 } : false}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.2 }}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              justSaved
+                ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-300"
+                : "border-zinc-800 bg-zinc-950 text-zinc-400"
+            }`}
+          >
+            <CheckCircle2
+              className={`h-3 w-3 ${
+                justSaved ? "text-emerald-300" : "text-emerald-400/70"
+              }`}
+            />
+            {justSaved ? "Saved" : "Auto-saved"}
+          </motion.span>
           <button
             type="button"
             disabled={importing}
@@ -666,9 +670,9 @@ export function ResumesView({
             type="button"
             disabled={exportingPdf}
             onClick={handleDownloadPdf}
-            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50 sm:min-h-0 sm:flex-none"
+            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50 sm:min-h-0 sm:flex-none"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5 shrink-0" />
             {exportingPdf ? "Generating..." : "Download PDF"}
           </button>
         </div>
@@ -2122,6 +2126,21 @@ export function ResumesView({
           </div>
         </div>
       )}
+
+      <AnimatePresence>
+        {justSaved && (
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.92 }}
+            transition={{ duration: 0.18 }}
+            className="no-print pointer-events-none fixed bottom-20 right-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-zinc-900/95 px-3 py-1.5 text-xs font-medium text-emerald-300 shadow-lg backdrop-blur-md lg:hidden"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+            Saved
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
