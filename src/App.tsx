@@ -36,6 +36,7 @@ import { ApplicationModal } from "./components/ApplicationModal";
 import { SupportModal } from "./components/SupportModal";
 import { PrivacyModal } from "./components/PrivacyModal";
 import { TermsModal } from "./components/TermsModal";
+import { GoogleIcon } from "./components/GoogleIcon";
 
 const APPS_KEY = "ladderx_apps_v2";
 const RESUMES_KEY = "ladderx_resumes_v2";
@@ -346,7 +347,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="print-root min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="print-root min-h-[100dvh] overflow-x-clip bg-zinc-950 text-zinc-100">
       <header className="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-6 md:py-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -376,20 +377,20 @@ export default function App() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white md:px-3"
+              className="hidden items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white sm:inline-flex"
               title="Import CSV or LadderX JSON backup"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Import</span>
+              <span>Import</span>
             </button>
             <button
               type="button"
               onClick={handleExportBackup}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white md:px-3"
+              className="hidden items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white sm:inline-flex"
               title="Download full JSON backup"
             >
               <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Backup</span>
+              <span>Backup</span>
             </button>
             <button
               type="button"
@@ -434,14 +435,14 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-indigo-500/50 hover:text-white"
                 title="Sign in with Google to sync via Google Drive"
               >
-                <Cloud className="h-3.5 w-3.5 text-indigo-400" />
+                <GoogleIcon className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden sm:inline">Sign in</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setSupportOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white sm:min-h-0"
               title="About, GitHub, Report Bug & Support"
               aria-label="About and Support"
             >
@@ -454,7 +455,7 @@ export default function App() {
                 setIsNewDraft(false);
                 setIsCreating(true);
               }}
-              className="inline-flex select-none items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500"
+              className="inline-flex min-h-[38px] select-none items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500 sm:min-h-0"
             >
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">New Application</span>

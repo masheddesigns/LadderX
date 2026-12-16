@@ -32,13 +32,13 @@ export function BoardView({
   };
 
   return (
-    <div className="flex gap-4 overflow-x-auto pb-4">
+    <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4">
       {BOARD_COLUMNS.map((col) => {
         const cards = applications.filter((a) => a.status === col);
         return (
           <div
             key={col}
-            className="flex w-72 shrink-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 p-3"
+            className="flex w-[84vw] shrink-0 snap-center flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 sm:w-72"
           >
             <div className="mb-3 flex items-center justify-between px-1">
               <span className="text-xs font-semibold uppercase tracking-wide text-zinc-300">

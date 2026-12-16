@@ -117,15 +117,15 @@ export function ApplicationModal({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-end bg-black/70 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-xs sm:items-center sm:justify-end"
     >
       <motion.div
-        initial={{ x: 40, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        exit={{ x: 40, opacity: 0 }}
+        initial={{ y: 32, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 32, opacity: 0 }}
         transition={{ type: "spring", stiffness: 380, damping: 32 }}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-xl flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl"
+        className="flex h-[92dvh] w-full max-w-xl flex-col rounded-t-2xl border-t border-zinc-800 bg-zinc-950 shadow-2xl sm:h-full sm:rounded-none sm:border-t-0 sm:border-l"
       >
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <h2 className="text-base font-semibold text-zinc-100">

@@ -57,6 +57,23 @@ const SECTION_LABELS: Record<ResumeSectionId, string> = {
   certifications: "Certifications",
 };
 
+function LabeledField({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block space-y-1">
+      <span className="block text-[10px] font-medium tracking-wide text-zinc-400">
+        {label}
+      </span>
+      {children}
+    </label>
+  );
+}
+
 interface SelectionSnapshot {
   start: number;
   end: number;
@@ -203,6 +220,8 @@ export function ResumesView({
   const [coverLetter, setCoverLetter] = useState("");
   const [copiedCover, setCopiedCover] = useState(false);
   const [linkTriggerKey, setLinkTriggerKey] = useState<string | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
+  const savedTimerRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const fieldRefs = useRef<
     Record<string, HTMLTextAreaElement | HTMLInputElement | null>
@@ -232,6 +251,14 @@ export function ResumesView({
       ...patch,
       updatedAt: new Date().toISOString().slice(0, 10),
     });
+    setJustSaved(true);
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current);
+    }
+    savedTimerRef.current = window.setTimeout(() => {
+      setJustSaved(false);
+      savedTimerRef.current = null;
+    }, 1600);
   };
 
   const handleCreate = () => {
@@ -532,12 +559,12 @@ export function ResumesView({
       )}
 
       {/* Toolbar */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
+      <div className="no-print flex flex-col gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={active.id}
             onChange={(e) => setSelectedId(e.target.value)}
-            className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-indigo-500 focus:outline-none"
+            className="min-h-[38px] flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-indigo-500 focus:outline-none sm:min-h-0 sm:flex-none"
           >
             {resumes.map((r) => (
               <option key={r.id} value={r.id}>
@@ -545,6 +572,20 @@ export function ResumesView({
               </option>
             ))}
           </select>
+          <AnimatePresence>
+            {justSaved && (
+              <motion.span
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                transition={{ duration: 0.15 }}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300"
+              >
+                <CheckCircle2 className="h-3 w-3" />
+                Saved
+              </motion.span>
+            )}
+          </AnimatePresence>
           <button
             type="button"
             disabled={importing}
@@ -595,12 +636,12 @@ export function ResumesView({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {atsEval && (
             <button
               type="button"
               onClick={() => setAtsOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition sm:min-h-0 ${
                 atsEval.overallScore >= 85
                   ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
                   : atsEval.overallScore >= 65
@@ -616,7 +657,7 @@ export function ResumesView({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 sm:min-h-0"
           >
             <Printer className="h-3.5 w-3.5" />
             Print
@@ -625,7 +666,7 @@ export function ResumesView({
             type="button"
             disabled={exportingPdf}
             onClick={handleDownloadPdf}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50 sm:min-h-0 sm:flex-none"
           >
             <Download className="h-3.5 w-3.5" />
             {exportingPdf ? "Generating..." : "Download PDF"}
@@ -1065,58 +1106,74 @@ export function ResumesView({
             <AccordionHeader id="header" title="Header & Contact Links" />
             {openAccordion === "header" && (
               <div className="grid grid-cols-1 gap-2.5 pb-4 sm:grid-cols-2">
-                <input
-                  value={active.fullName}
-                  onChange={(e) => updateActive({ fullName: e.target.value })}
-                  placeholder="Full Name"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-                />
-                <input
-                  value={active.headline}
-                  onChange={(e) => updateActive({ headline: e.target.value })}
-                  placeholder="Role Headline"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-                />
-                <input
-                  value={active.location}
-                  onChange={(e) => updateActive({ location: e.target.value })}
-                  placeholder="City, Country"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-                />
-                <input
-                  value={active.phone}
-                  onChange={(e) => updateActive({ phone: e.target.value })}
-                  placeholder="Phone"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-                />
-                <input
-                  value={active.email}
-                  onChange={(e) => updateActive({ email: e.target.value })}
-                  placeholder="Email"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-                />
-                <input
-                  value={active.portfolioUrl}
-                  onChange={(e) =>
-                    updateActive({ portfolioUrl: e.target.value })
-                  }
-                  placeholder="Portfolio URL"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-                />
-                <input
-                  value={active.linkedinUrl}
-                  onChange={(e) =>
-                    updateActive({ linkedinUrl: e.target.value })
-                  }
-                  placeholder="LinkedIn URL"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-                />
-                <input
-                  value={active.githubUrl}
-                  onChange={(e) => updateActive({ githubUrl: e.target.value })}
-                  placeholder="GitHub URL"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
-                />
+                <LabeledField label="Full Name">
+                  <input
+                    value={active.fullName}
+                    onChange={(e) => updateActive({ fullName: e.target.value })}
+                    placeholder="Full Name"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  />
+                </LabeledField>
+                <LabeledField label="Role Headline">
+                  <input
+                    value={active.headline}
+                    onChange={(e) => updateActive({ headline: e.target.value })}
+                    placeholder="Role Headline"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  />
+                </LabeledField>
+                <LabeledField label="Location">
+                  <input
+                    value={active.location}
+                    onChange={(e) => updateActive({ location: e.target.value })}
+                    placeholder="City, Country"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  />
+                </LabeledField>
+                <LabeledField label="Phone">
+                  <input
+                    value={active.phone}
+                    onChange={(e) => updateActive({ phone: e.target.value })}
+                    placeholder="Phone"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  />
+                </LabeledField>
+                <LabeledField label="Email">
+                  <input
+                    value={active.email}
+                    onChange={(e) => updateActive({ email: e.target.value })}
+                    placeholder="Email"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  />
+                </LabeledField>
+                <LabeledField label="Portfolio URL">
+                  <input
+                    value={active.portfolioUrl}
+                    onChange={(e) =>
+                      updateActive({ portfolioUrl: e.target.value })
+                    }
+                    placeholder="https://..."
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  />
+                </LabeledField>
+                <LabeledField label="LinkedIn URL">
+                  <input
+                    value={active.linkedinUrl}
+                    onChange={(e) =>
+                      updateActive({ linkedinUrl: e.target.value })
+                    }
+                    placeholder="https://linkedin.com/in/..."
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  />
+                </LabeledField>
+                <LabeledField label="GitHub URL">
+                  <input
+                    value={active.githubUrl}
+                    onChange={(e) => updateActive({ githubUrl: e.target.value })}
+                    placeholder="https://github.com/..."
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  />
+                </LabeledField>
               </div>
             )}
           </div>
@@ -1376,58 +1433,69 @@ export function ResumesView({
                         </button>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        value={exp.company}
-                        onChange={(e) => {
-                          const next = [...active.experience];
-                          next[i] = { ...exp, company: e.target.value };
-                          updateActive({ experience: next });
-                        }}
-                        placeholder="Company"
-                        className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
-                      />
-                      <input
-                        value={exp.location}
-                        onChange={(e) => {
-                          const next = [...active.experience];
-                          next[i] = { ...exp, location: e.target.value };
-                          updateActive({ experience: next });
-                        }}
-                        placeholder="Location"
-                        className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
-                      />
-                      <input
-                        value={exp.role}
-                        onChange={(e) => {
-                          const next = [...active.experience];
-                          next[i] = { ...exp, role: e.target.value };
-                          updateActive({ experience: next });
-                        }}
-                        placeholder="Job Title"
-                        className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
-                      />
-                      <input
-                        value={exp.period}
-                        onChange={(e) => {
-                          const next = [...active.experience];
-                          next[i] = { ...exp, period: e.target.value };
-                          updateActive({ experience: next });
-                        }}
-                        placeholder="Period (e.g. Jul 2022 – Present)"
-                        className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
-                      />
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <LabeledField label="Company">
+                        <input
+                          value={exp.company}
+                          onChange={(e) => {
+                            const next = [...active.experience];
+                            next[i] = { ...exp, company: e.target.value };
+                            updateActive({ experience: next });
+                          }}
+                          placeholder="Company"
+                          className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                        />
+                      </LabeledField>
+                      <LabeledField label="Location">
+                        <input
+                          value={exp.location}
+                          onChange={(e) => {
+                            const next = [...active.experience];
+                            next[i] = { ...exp, location: e.target.value };
+                            updateActive({ experience: next });
+                          }}
+                          placeholder="Location"
+                          className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                        />
+                      </LabeledField>
+                      <LabeledField label="Job Title">
+                        <input
+                          value={exp.role}
+                          onChange={(e) => {
+                            const next = [...active.experience];
+                            next[i] = { ...exp, role: e.target.value };
+                            updateActive({ experience: next });
+                          }}
+                          placeholder="Job Title"
+                          className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                        />
+                      </LabeledField>
+                      <LabeledField label="Period">
+                        <input
+                          value={exp.period}
+                          onChange={(e) => {
+                            const next = [...active.experience];
+                            next[i] = { ...exp, period: e.target.value };
+                            updateActive({ experience: next });
+                          }}
+                          placeholder="e.g. Jul 2022 – Present"
+                          className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                        />
+                      </LabeledField>
                     </div>
-                    <input
-                      value={exp.subtitle}
-                      onChange={(e) => {
-                        const next = [...active.experience];
-                        next[i] = { ...exp, subtitle: e.target.value };
-                        updateActive({ experience: next });
-                      }}
-                      placeholder="Optional 1-line scope summary"
-                      className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
-                    />
+                    <LabeledField label="Scope Summary (Optional)">
+                      <input
+                        value={exp.subtitle}
+                        onChange={(e) => {
+                          const next = [...active.experience];
+                          next[i] = { ...exp, subtitle: e.target.value };
+                          updateActive({ experience: next });
+                        }}
+                        placeholder="Optional 1-line scope summary"
+                        className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-100"
+                      />
+                    </LabeledField>
+                    <LabeledField label="Bullets (1 per line)">
                     <textarea
                       ref={(el) => {
                         fieldRefs.current[`exp-${exp.id}`] = el;
@@ -1451,6 +1519,7 @@ export function ResumesView({
                       placeholder="One bullet per line... (select text + ⌘K to link)"
                       className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
                     />
+                    </LabeledField>
                     <div className="flex justify-end">
                       <InlineLinkAdder
                         defaultLabel="Live site"
@@ -1657,36 +1726,42 @@ export function ResumesView({
                       </div>
                     </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      <input
-                        value={edu.degree}
-                        onChange={(e) => {
-                          const next = [...active.education];
-                          next[i] = { ...edu, degree: e.target.value };
-                          updateActive({ education: next });
-                        }}
-                        placeholder="Degree"
-                        className="rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
-                      />
-                      <input
-                        value={edu.school}
-                        onChange={(e) => {
-                          const next = [...active.education];
-                          next[i] = { ...edu, school: e.target.value };
-                          updateActive({ education: next });
-                        }}
-                        placeholder="School"
-                        className="rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
-                      />
-                      <input
-                        value={edu.period}
-                        onChange={(e) => {
-                          const next = [...active.education];
-                          next[i] = { ...edu, period: e.target.value };
-                          updateActive({ education: next });
-                        }}
-                        placeholder="Years"
-                        className="rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
-                      />
+                      <LabeledField label="Degree">
+                        <input
+                          value={edu.degree}
+                          onChange={(e) => {
+                            const next = [...active.education];
+                            next[i] = { ...edu, degree: e.target.value };
+                            updateActive({ education: next });
+                          }}
+                          placeholder="Degree"
+                          className="w-full rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
+                        />
+                      </LabeledField>
+                      <LabeledField label="School">
+                        <input
+                          value={edu.school}
+                          onChange={(e) => {
+                            const next = [...active.education];
+                            next[i] = { ...edu, school: e.target.value };
+                            updateActive({ education: next });
+                          }}
+                          placeholder="School"
+                          className="w-full rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
+                        />
+                      </LabeledField>
+                      <LabeledField label="Years">
+                        <input
+                          value={edu.period}
+                          onChange={(e) => {
+                            const next = [...active.education];
+                            next[i] = { ...edu, period: e.target.value };
+                            updateActive({ education: next });
+                          }}
+                          placeholder="Years"
+                          className="w-full rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
+                        />
+                      </LabeledField>
                     </div>
                   </div>
                 ))}
@@ -1896,6 +1971,7 @@ export function ResumesView({
                         Remove
                       </button>
                     </div>
+                    <LabeledField label="Items (1 per line)">
                     <textarea
                       ref={(el) => {
                         fieldRefs.current[`custom-${cs.id}`] = el;
@@ -1921,6 +1997,7 @@ export function ResumesView({
                       placeholder="One bullet per line... (select text + ⌘K to link)"
                       className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
                     />
+                    </LabeledField>
                     <div className="flex justify-end">
                       <InlineLinkAdder
                         defaultLabel="Link"

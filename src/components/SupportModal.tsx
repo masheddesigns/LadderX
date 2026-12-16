@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { GoogleUserProfile } from "../utils/googleDriveSync";
+import { GoogleIcon } from "./GoogleIcon";
 
 interface SupportModalProps {
   counts: {
@@ -196,9 +197,9 @@ export function SupportModal({
               <button
                 type="button"
                 onClick={onSignIn}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 hover:bg-neutral-100"
               >
-                <Cloud className="h-3.5 w-3.5" />
+                <GoogleIcon className="h-3.5 w-3.5 shrink-0" />
                 Sign in
               </button>
             </div>

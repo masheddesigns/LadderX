@@ -138,15 +138,12 @@ export function WatchlistView({
                 className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 p-4"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-zinc-100">
-                        {company.name}
-                      </h3>
-                      <ResumeBadge name={company.preferredResumeName} />
-                    </div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-zinc-100">
+                      {company.name}
+                    </h3>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                         due
                           ? "bg-amber-500/15 text-amber-300"
                           : "bg-emerald-500/15 text-emerald-300"
@@ -154,6 +151,9 @@ export function WatchlistView({
                     >
                       {due ? "Check due" : `Checked ${company.lastChecked}`}
                     </span>
+                  </div>
+                  <div className="mt-1.5">
+                    <ResumeBadge name={company.preferredResumeName} />
                   </div>
                   {company.focusNote && (
                     <p className="mt-1.5 text-xs text-zinc-400">

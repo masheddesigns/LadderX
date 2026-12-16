@@ -136,7 +136,7 @@ export function TableView({
               className="flex flex-wrap items-center justify-between gap-2 pt-1"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={app.status}
                   onChange={(e) =>
@@ -144,7 +144,7 @@ export function TableView({
                       status: e.target.value as ApplicationStatus,
                     })
                   }
-                  className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-200 focus:border-indigo-500 focus:outline-none"
+                  className="min-h-[36px] rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-200 focus:border-indigo-500 focus:outline-none"
                 >
                   {STATUS_ORDER.map((s) => (
                     <option key={s} value={s}>
