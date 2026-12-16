@@ -711,6 +711,21 @@ export function ResumesView({
                 </div>
               );
             })}
+            {/* Repeating 14mm Print Margin Wrapper (keeps Page 1, 2, 3+ aligned with zero browser headers/footers) */}
+            <table className="w-full border-collapse">
+              <thead className="hidden print:table-header-group">
+                <tr>
+                  <td className="h-[14mm]" />
+                </tr>
+              </thead>
+              <tfoot className="hidden print:table-footer-group">
+                <tr>
+                  <td className="h-[14mm]" />
+                </tr>
+              </tfoot>
+              <tbody>
+                <tr>
+                  <td className="align-top print:px-[15mm]">
             {/* Header */}
             <header className="pb-1">
               <h1 className="text-[22px] font-bold tracking-tight text-neutral-950 uppercase leading-tight">
@@ -918,6 +933,10 @@ export function ResumesView({
                 </ul>
               </section>
             )}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
