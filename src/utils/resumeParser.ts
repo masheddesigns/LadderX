@@ -208,7 +208,11 @@ export function parseResumeText(
       }
     };
 
-    for (const line of buckets.experience) {
+    for (let idx = 0; idx < buckets.experience.length; idx++) {
+      const line = buckets.experience[idx];
+      const nextLine = buckets.experience[idx + 1] ?? "";
+      const nextNextLine = buckets.experience[idx + 2] ?? "";
+
       const isBullet = /^[•\-–*▪]\s*/.test(line);
       if (isBullet) {
         const cleaned = line.replace(/^[•\-–*▪]\s*/, "").trim();
@@ -244,7 +248,17 @@ export function parseResumeText(
         continue;
       }
 
-      // Likely a new company or role heading
+      const looksLikeNewHeader =
+        !currentExp ||
+        DATE_RANGE_RE.test(nextLine) ||
+        DATE_RANGE_RE.test(nextNextLine);
+
+      if (currentExp && currentExp.bullets.length > 0 && !looksLikeNewHeader) {
+        // Continuation of the previous wrapped bullet line
+        currentExp.bullets[currentExp.bullets.length - 1] += ` ${line}`;
+        continue;
+      }
+
       if (!currentExp || currentExp.bullets.length > 0) {
         pushCurrent();
         const parts = line.split("·").map((p) => p.trim());
@@ -261,8 +275,8 @@ export function parseResumeText(
         currentExp.role = line;
       } else if (!currentExp.subtitle) {
         currentExp.subtitle = line;
-      } else if (currentExp.bullets.length > 0) {
-        currentExp.bullets[currentExp.bullets.length - 1] += ` ${line}`;
+      } else {
+        currentExp.subtitle += ` ${line}`;
       }
     }
     pushCurrent();

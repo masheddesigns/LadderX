@@ -703,10 +703,10 @@ export function ResumesView({
                   key={idx}
                   aria-hidden="true"
                   style={{ top: `${topPx}px` }}
-                  className="no-print pointer-events-none absolute inset-x-0 z-10 flex items-center justify-center bg-zinc-950 py-1.5 shadow-inner"
+                  className="no-print pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-indigo-400/60"
                 >
-                  <span className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-0.5 text-[10px] font-medium text-zinc-300">
-                    Page {idx + 1} / Page {idx + 2} (A4)
+                  <span className="absolute right-2 -top-2.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-700 shadow-xs ring-1 ring-indigo-200">
+                    Page {idx + 2} (A4)
                   </span>
                 </div>
               );
