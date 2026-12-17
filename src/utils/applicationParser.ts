@@ -163,7 +163,14 @@ export async function parseApplicationText(
   let source = inferJobSource(text, applicationUrl);
   if (
     source === "Other" &&
-    (/promoted by hirer|easy apply|show match details|retry premium|company logo for/i.test(
+    (/prep for this interview|application sent \d+|recruiter last active|keyskills|what may work/i.test(
+      text
+    ))
+  ) {
+    source = "Naukri";
+  } else if (
+    source === "Other" &&
+    (/promoted by hirer|easy apply|show match details|retry premium|company logo for|1 connection works here|date posted/i.test(
       text
     ) ||
       /\b\d+\s+applicants\b/i.test(text))
@@ -402,9 +409,17 @@ export async function parseMultipleApplications(
     /\b(designer|engineer|developer|manager|lead|architect|analyst|director|specialist|consultant|intern|head|vp|coordinator|executive|expert|ui\/ux|ux|product|software|frontend|backend|full[- ]?stack|data|devops)\b/i;
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|apply\b|save\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|apply\b|save\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|prep for this interview|application sent|recruiter last active|what may work|following criteria|early applicant|keyskills|detail view|work experience|industry|department|date posted|\d+ connection works here|\d+\s+months?\s+ago)/i;
 
-  const lines = text
+  const cleanCompanyToken = (raw: string) =>
+    raw
+      .replace(/\s*[★*•]\s*\d+(?:\.\d+)?(?:\s*[|]\s*.*)?$/i, "")
+      .replace(/\s+\d+\.\d+\s+[|]?\s*\d+\s*reviews?.*$/i, "")
+      .replace(/\s*\|\s*\d+\s*reviews?.*$/i, "")
+      .split(/[·|,]/)[0]
+      .trim();
+
+  const rawLines = text
     .split("\n")
     .map((l) =>
       l
@@ -413,22 +428,24 @@ export async function parseMultipleApplications(
         .replace(/^[A-Z]{2,4}\s+(?=[A-Z][a-z]{2,})/, "")
         .replace(/\s+[-\s]{2,}$/, "")
         .trim()
-    )
-    .filter(
-      (l) =>
-        l.length >= 2 &&
-        l.length <= 85 &&
-        !l.startsWith("•") &&
-        !/^https?:\/\//i.test(l) &&
-        !UI_NOISE_RE.test(l) &&
-        !/·\s*\d+\s*(?:minutes?|hours?|days?|weeks?|months?)\s+ago/i.test(l) &&
-        !/\b(under \d+ applicants|past \d+ hours|in my network|easy apply|be an early applicant)\b/i.test(
-          l
-        )
     );
+
+  const lines = rawLines.filter(
+    (l) =>
+      l.length >= 2 &&
+      l.length <= 85 &&
+      !l.startsWith("•") &&
+      !/^https?:\/\//i.test(l) &&
+      !UI_NOISE_RE.test(l) &&
+      !/·\s*\d+\s*(?:minutes?|hours?|days?|weeks?|months?)\s+ago/i.test(l) &&
+      !/\b(under \d+ applicants|past \d+ hours|in my network|easy apply|be an early applicant|prep for this interview)\b/i.test(
+        l
+      )
+  );
 
   const items: ParsedApplicationFields[] = [];
   const seen = new Set<string>();
+  const isNaukriAppliedList = /application sent/i.test(text);
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
@@ -443,16 +460,16 @@ export async function parseMultipleApplications(
       next &&
       !ROLE_TITLE_RE.test(next) &&
       !LOCATION_MODE_RE.test(next) &&
-      next.length <= 45
+      next.length <= 65
     ) {
-      company = next.split(/[·|,]/)[0].trim();
+      company = cleanCompanyToken(next);
     } else if (
       prev &&
       !ROLE_TITLE_RE.test(prev) &&
       !LOCATION_MODE_RE.test(prev) &&
-      prev.length <= 45
+      prev.length <= 65
     ) {
-      company = prev.split(/[·|,]/)[0].trim();
+      company = cleanCompanyToken(prev);
     }
 
     if (!company) continue;
@@ -464,7 +481,7 @@ export async function parseMultipleApplications(
       company,
       position: line,
       source: defaultSource,
-      status: single.status ?? "To Apply",
+      status: isNaukriAppliedList ? "Applied" : (single.status ?? "To Apply"),
       jdNotes: `${line} at ${company}`,
     });
   }
