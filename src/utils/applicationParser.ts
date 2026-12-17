@@ -190,8 +190,13 @@ export async function parseApplicationText(
   const text = rawText.replace(/\r/g, "").trim();
   if (!text) return {};
 
-  const urlMatch = text.match(/https?:\/\/[^\s)>\]"']+/i);
-  const applicationUrl = urlMatch ? urlMatch[0].replace(/[.,;]+$/, "") : "";
+  const urlMatch = text.match(/(?:https?:\/\/|www\.)[^\s)>\]"']+/i);
+  const rawFoundUrl = urlMatch ? urlMatch[0].replace(/[.,;]+$/, "") : "";
+  const applicationUrl = rawFoundUrl
+    ? rawFoundUrl.startsWith("http")
+      ? rawFoundUrl
+      : `https://${rawFoundUrl}`
+    : "";
 
   const emailMatch = text.match(
     /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
@@ -279,7 +284,7 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|what you'll do\b|must-have\b|good to have\b|apply\b|save\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|what you'll do\b|must-have\b|good to have\b|apply(?:\s+now)?\b|save\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const isOcrGarbage = (line: string) => {
     const letters = (line.match(/[a-zA-Z]/g) ?? []).length;
@@ -372,19 +377,53 @@ export async function parseApplicationText(
   const ROLE_TITLE_RE =
     /\b(designer|engineer|developer|manager|lead|architect|analyst|director|specialist|consultant|intern|head|vp|coordinator|executive|ui\/ux|ux|product|software|frontend|backend|full[- ]?stack|data|devops)\b/i;
 
+  const formatPosterCase = (str: string) => {
+    const isAllUpper = str === str.toUpperCase() && /[A-Z]/.test(str);
+    if (!isAllUpper) return str;
+    const ACRONYMS = new Set(["UI", "UX", "AI", "ML", "QA", "HR", "IT", "VP", "UI/UX"]);
+    return str
+      .split(/\s+/)
+      .map((w) =>
+        ACRONYMS.has(w.toUpperCase())
+          ? w.toUpperCase()
+          : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+      )
+      .join(" ");
+  };
+
   if (!company || !position) {
+    // Merge 2-line poster role headlines like "UI/UX" + "DESIGNER" or "SENIOR" + "PRODUCT DESIGNER"
+    const mergedLines: string[] = [];
+    for (let i = 0; i < cleanLines.length; i += 1) {
+      const cur = cleanLines[i];
+      const nxt = cleanLines[i + 1];
+      if (
+        nxt &&
+        cur.length <= 20 &&
+        /^(ui\/ux|ux|ui|senior|sr\.?|junior|jr\.?|lead|staff|principal|product|frontend|backend|full[- ]?stack|software|graphic|motion|web|mobile)$/i.test(
+          cur
+        ) &&
+        ROLE_TITLE_RE.test(nxt)
+      ) {
+        mergedLines.push(formatPosterCase(`${cur} ${nxt}`));
+        i += 1;
+      } else {
+        mergedLines.push(cur);
+      }
+    }
+
     // Prefer a line that actually looks like a job title, then pair it with its neighbor as company
-    const roleIdx = cleanLines.findIndex(
+    const roleIdx = mergedLines.findIndex(
       (l) =>
         ROLE_TITLE_RE.test(l) &&
         l.toLowerCase() !== company.toLowerCase() &&
         !/\b(remote|hybrid|on-site|bengaluru|trivandrum|india|kerala)\b/i.test(l)
     );
     if (roleIdx >= 0) {
-      if (!position) position = cleanLines[roleIdx];
+      if (!position) position = formatPosterCase(mergedLines[roleIdx]);
       if (!company) {
-        const prev = cleanLines[roleIdx - 1];
-        const next = cleanLines[roleIdx + 1];
+        const prev = mergedLines[roleIdx - 1];
+        const next = mergedLines[roleIdx + 1];
         const candidate =
           prev && !ROLE_TITLE_RE.test(prev)
             ? prev
@@ -392,21 +431,48 @@ export async function parseApplicationText(
               ? next
               : "";
         if (candidate) {
-          company = candidate.split(/[·|,]/)[0].trim();
+          company = formatPosterCase(candidate.split(/[·|,]/)[0].trim());
         }
       }
     }
 
     if (company && !position) {
-      const roleCandidate = cleanLines.find(
+      const roleCandidate = mergedLines.find(
         (l) => l.toLowerCase() !== company.toLowerCase()
       );
-      if (roleCandidate) position = roleCandidate;
-    } else if (!company && !position && cleanLines.length >= 2) {
-      position = cleanLines[0];
-      company = cleanLines[1].split(/[·|,]/)[0].trim();
-    } else if (!position && cleanLines[0]) {
-      position = cleanLines[0];
+      if (roleCandidate) position = formatPosterCase(roleCandidate);
+    } else if (!company && !position && mergedLines.length >= 2) {
+      position = formatPosterCase(mergedLines[0]);
+      company = formatPosterCase(mergedLines[1].split(/[·|,]/)[0].trim());
+    } else if (!position && mergedLines[0]) {
+      position = formatPosterCase(mergedLines[0]);
+    }
+  }
+
+  // Fallback: infer company from custom website or work email domain (e.g. www.zilmoney.com -> Zilmoney)
+  if (!company) {
+    const domainSource = applicationUrl || (contactEmail.split("@")[1] ?? "");
+    const domainMatch = domainSource
+      .toLowerCase()
+      .replace(/^https?:\/\/(?:www\.)?/, "")
+      .split(/[/?#]/)[0];
+    const genericDomains = new Set([
+      "gmail.com",
+      "yahoo.com",
+      "outlook.com",
+      "hotmail.com",
+      "linkedin.com",
+      "naukri.com",
+      "indeed.com",
+      "wellfound.com",
+      "greenhouse.io",
+      "lever.co",
+    ]);
+    if (domainMatch && !genericDomains.has(domainMatch)) {
+      const root = domainMatch.split(".")[0];
+      if (root && root.length >= 2) {
+        company = titleCaseSlug(root);
+      }
     }
   }
 
