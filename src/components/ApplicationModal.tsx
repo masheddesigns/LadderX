@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
+  Bookmark,
   Check,
   ChevronDown,
   ChevronUp,
@@ -67,7 +68,21 @@ export function ApplicationModal({
   const [extracting, setExtracting] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<number | null>(null);
   const [importNotice, setImportNotice] = useState("");
+  const [copiedBookmarklet, setCopiedBookmarklet] = useState(false);
   const screenshotInputRef = useRef<HTMLInputElement>(null);
+  const bookmarkletRef = useRef<HTMLAnchorElement>(null);
+
+  const origin =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://ladderx.vercel.app";
+  const bookmarkletCode = `javascript:(()=>{try{const u=new URL(location.href);const jid=u.searchParams.get('currentJobId');const jobUrl=(u.hostname.includes('linkedin.com')&&jid)?'https://www.linkedin.com/jobs/view/'+jid+'/':location.href;const sel=(window.getSelection()?.toString()||'').trim();const el=document.querySelector('.jobs-search__job-details--container,.jobs-details__main-content,.job-view-layout,main,article')||document.body;const txt=(sel||el.innerText||'').slice(0,3200);const dest='${origin}/?title='+encodeURIComponent(document.title)+'&url='+encodeURIComponent(jobUrl)+'&text='+encodeURIComponent(txt);window.open(dest,'_blank');}catch(e){alert('Could not read page: '+e.message);}})();`;
+
+  useEffect(() => {
+    if (bookmarkletRef.current) {
+      bookmarkletRef.current.setAttribute("href", bookmarkletCode);
+    }
+  }, [bookmarkletCode, quickImportOpen]);
   const [form, setForm] = useState<JobApplication>(
     initial ?? {
       id: `app-${Date.now()}`,
@@ -373,6 +388,51 @@ export function ApplicationModal({
                         {importNotice}
                       </span>
                     )}
+                  </div>
+
+                  {/* 1-Click Browser Bookmarklet */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-indigo-500/20 pt-2.5 text-[11px] text-zinc-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Bookmark className="h-3.5 w-3.5 text-indigo-400" />
+                      <span>
+                        1-Click Grab from LinkedIn/Naukri: drag{" "}
+                        <a
+                          ref={bookmarkletRef}
+                          href="#bookmarklet"
+                          onClick={(e) => e.preventDefault()}
+                          className="inline-flex cursor-grab items-center rounded border border-indigo-500/40 bg-indigo-500/15 px-1.5 py-0.5 font-medium text-indigo-200 hover:bg-indigo-500/25"
+                          title="Drag this button to your browser bookmarks bar"
+                        >
+                          Send to LadderX
+                        </a>{" "}
+                        to bookmarks bar
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(bookmarkletCode);
+                          setCopiedBookmarklet(true);
+                          setTimeout(() => setCopiedBookmarklet(false), 1800);
+                        } catch {
+                          // ignore clipboard errors
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300 hover:bg-zinc-800"
+                    >
+                      {copiedBookmarklet ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-400" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy Code
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
               )}
