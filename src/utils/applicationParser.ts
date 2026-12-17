@@ -278,7 +278,11 @@ export async function parseApplicationText(
   const roleLine = text.match(
     /^(?:role|position|job title|title)\s*[:\-]\s*(.+)$/im
   );
-  if (roleLine) position = roleLine[1].trim();
+  if (roleLine) {
+    position = roleLine[1]
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
+      .trim();
+  }
 
   if (!position) {
     const hiringLine = text.match(
