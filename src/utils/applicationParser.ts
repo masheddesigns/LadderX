@@ -447,9 +447,18 @@ export async function parseMultipleApplications(
   const seen = new Set<string>();
   const isNaukriAppliedList = /application sent/i.test(text);
 
+  const COMPANY_HINT_RE =
+    /[★*]|\b(?:reviews?|pvt|ltd|llp|inc|corp|solutions|systems|technologies|consulting|consultancy)\b/i;
+
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
-    if (!ROLE_TITLE_RE.test(line) || LOCATION_MODE_RE.test(line)) continue;
+    if (
+      !ROLE_TITLE_RE.test(line) ||
+      LOCATION_MODE_RE.test(line) ||
+      COMPANY_HINT_RE.test(line)
+    ) {
+      continue;
+    }
     // Skip comma-separated preference lists (e.g. "Product Designer, Senior UI/UX Designer, UX Designer...")
     if ((line.match(/,/g) ?? []).length >= 2) continue;
 
@@ -458,14 +467,14 @@ export async function parseMultipleApplications(
     let company = "";
     if (
       next &&
-      !ROLE_TITLE_RE.test(next) &&
+      (!ROLE_TITLE_RE.test(next) || COMPANY_HINT_RE.test(next)) &&
       !LOCATION_MODE_RE.test(next) &&
       next.length <= 65
     ) {
       company = cleanCompanyToken(next);
     } else if (
       prev &&
-      !ROLE_TITLE_RE.test(prev) &&
+      (!ROLE_TITLE_RE.test(prev) || COMPANY_HINT_RE.test(prev)) &&
       !LOCATION_MODE_RE.test(prev) &&
       prev.length <= 65
     ) {

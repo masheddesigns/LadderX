@@ -16,7 +16,7 @@ export const JOB_SOURCE_GROUPS: JobSourceGroup[] = [
     options: [
       { value: "LinkedIn", keywords: ["linkedin"] },
       { value: "Company Site", keywords: ["company site", "careers", "greenhouse", "lever", "ashby", "workday"] },
-      { value: "Referral", keywords: ["refer"] },
+      { value: "Referral", keywords: ["referral", "referred by"] },
       { value: "Wellfound", keywords: ["wellfound", "angel.co", "angellist"] },
       { value: "Indeed", keywords: ["indeed"] },
       { value: "Glassdoor", keywords: ["glassdoor"] },
