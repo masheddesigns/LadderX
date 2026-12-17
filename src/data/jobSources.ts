@@ -74,10 +74,12 @@ export const ALL_JOB_SOURCE_VALUES: string[] = JOB_SOURCE_GROUPS.flatMap((g) =>
   g.options.map((o) => o.value)
 );
 
-/** Ordered so more specific domains (e.g. naukrigulf) match before shorter ones (naukri). */
+/** Ordered so specific job boards always match before generic "Company Site" (e.g. naukri.com/...-careers-...), and longer domains match before shorter ones. */
 const MATCH_ORDER: JobSourceOption[] = [
   ...JOB_SOURCE_GROUPS.flatMap((g) => g.options),
 ].sort((a, b) => {
+  if (a.value === "Company Site" && b.value !== "Company Site") return 1;
+  if (b.value === "Company Site" && a.value !== "Company Site") return -1;
   const maxA = Math.max(...a.keywords.map((k) => k.length));
   const maxB = Math.max(...b.keywords.map((k) => k.length));
   return maxB - maxA;

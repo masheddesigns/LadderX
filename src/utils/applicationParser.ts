@@ -193,8 +193,13 @@ export async function parseApplicationText(
   const text = rawText.replace(/\r/g, "").trim();
   if (!text) return {};
 
-  const urlMatch = text.match(/(?:https?:\/\/|www\.)[^\s)>\]"']+/i);
-  const rawFoundUrl = urlMatch ? urlMatch[0].replace(/[.,;]+$/, "") : "";
+  const allUrls = text.match(/(?:https?:\/\/|www\.)[^\s)>\]"']+/gi) ?? [];
+  const preferredUrl =
+    allUrls.find(
+      (u) =>
+        !/ambitionbox\.com|glassdoor\.com\/Reviews/i.test(u)
+    ) ?? allUrls[0] ?? "";
+  const rawFoundUrl = preferredUrl.replace(/[.,;]+$/, "");
   const applicationUrl = rawFoundUrl
     ? rawFoundUrl.startsWith("http")
       ? rawFoundUrl
@@ -515,7 +520,9 @@ export async function parseApplicationText(
     applicationUrl: aiResult?.applicationUrl || applicationUrl || undefined,
     contactPerson: aiResult?.contactPerson || contactPerson || undefined,
     contactEmail: aiResult?.contactEmail || contactEmail || undefined,
-    jdNotes: text,
+    jdNotes: text
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
+      .replace(/([a-z])([A-Z])/g, "$1 $2"),
   };
 }
 
