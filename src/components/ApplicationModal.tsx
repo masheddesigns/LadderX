@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
+  AlertTriangle,
   Bookmark,
   Check,
   ChevronDown,
@@ -27,6 +28,7 @@ import {
 } from "../types";
 import {
   extractTextFromScreenshot,
+  findDuplicateApplication,
   parseApplicationText,
   parseApplicationUrl,
   type ParsedApplicationFields,
@@ -37,10 +39,12 @@ import { generateOutreachNote } from "../utils/outreach";
 interface ApplicationModalProps {
   initial?: JobApplication | null;
   resumes: ResumeDocument[];
+  existingApplications?: JobApplication[];
   isNew?: boolean;
   onClose: () => void;
   onSave: (app: JobApplication) => void;
   onDelete?: (id: string) => void;
+  onSelectExisting?: (app: JobApplication) => void;
 }
 
 function addDays(dateStr: string, days: number): string {
@@ -52,10 +56,12 @@ function addDays(dateStr: string, days: number): string {
 export function ApplicationModal({
   initial,
   resumes,
+  existingApplications = [],
   isNew = false,
   onClose,
   onSave,
   onDelete,
+  onSelectExisting,
 }: ApplicationModalProps) {
   const today = new Date().toISOString().slice(0, 10);
   const defaultResume = resumes[0];
@@ -784,6 +790,31 @@ export function ApplicationModal({
             />
           </div>
 
+          {isNew &&
+            (() => {
+              const dup = findDuplicateApplication(form, existingApplications);
+              if (!dup) return null;
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs">
+                  <div className="flex min-w-0 items-center gap-2 text-amber-200">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+                    <span className="truncate">
+                      Already logged: <strong>{dup.company}</strong> ·{" "}
+                      {dup.position} ({dup.status} on {dup.dateApplied})
+                    </span>
+                  </div>
+                  {onSelectExisting && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectExisting(dup)}
+                      className="shrink-0 rounded-md border border-amber-500/40 bg-amber-500/20 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-500/30"
+                    >
+                      Open Existing
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
           </div>
           <div className="flex shrink-0 items-center justify-between border-t border-zinc-800 bg-zinc-950 px-6 py-4">
             {initial && !isNew && onDelete ? (

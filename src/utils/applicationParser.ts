@@ -1,5 +1,9 @@
 import { inferJobSource } from "../data/jobSources";
-import type { ApplicationSource, ApplicationStatus } from "../types";
+import type {
+  ApplicationSource,
+  ApplicationStatus,
+  JobApplication,
+} from "../types";
 
 export interface ParsedApplicationFields {
   company?: string;
@@ -462,4 +466,52 @@ export async function extractTextFromScreenshot(
   } finally {
     await worker.terminate();
   }
+}
+
+export function normalizeApplicationUrlForMatch(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return "";
+  try {
+    const u = new URL(
+      trimmed.startsWith("http") ? trimmed : `https://${trimmed}`
+    );
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const jid = u.searchParams.get("currentJobId");
+    if (host.includes("linkedin.com") && jid && /^\d+$/.test(jid)) {
+      return `linkedin.com/jobs/view/${jid}`;
+    }
+    const cleanPath = u.pathname.replace(/\/+$/, "").toLowerCase();
+    return `${host}${cleanPath}`;
+  } catch {
+    return trimmed.toLowerCase().replace(/\/+$/, "");
+  }
+}
+
+export function findDuplicateApplication(
+  candidate: Pick<JobApplication, "id" | "company" | "position" | "applicationUrl">,
+  existing: JobApplication[]
+): JobApplication | null {
+  const candUrl = normalizeApplicationUrlForMatch(candidate.applicationUrl);
+  const candCompany = candidate.company.trim().toLowerCase();
+  const candPos = candidate.position.trim().toLowerCase();
+
+  for (const app of existing) {
+    if (app.id === candidate.id) continue;
+    const appUrl = normalizeApplicationUrlForMatch(app.applicationUrl);
+    if (candUrl && appUrl && candUrl === appUrl) {
+      return app;
+    }
+    const appCompany = app.company.trim().toLowerCase();
+    const appPos = app.position.trim().toLowerCase();
+    if (
+      candCompany &&
+      appCompany === candCompany &&
+      candPos &&
+      candPos !== "role" &&
+      appPos === candPos
+    ) {
+      return app;
+    }
+  }
+  return null;
 }

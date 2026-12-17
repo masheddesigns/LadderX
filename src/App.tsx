@@ -48,7 +48,10 @@ import {
   decodeSharedResume,
   getShareTokenFromLocation,
 } from "./utils/shareResume";
-import { parseApplicationText } from "./utils/applicationParser";
+import {
+  findDuplicateApplication,
+  parseApplicationText,
+} from "./utils/applicationParser";
 
 const APPS_KEY = "ladderx_apps_v2";
 const RESUMES_KEY = "ladderx_resumes_v2";
@@ -460,7 +463,12 @@ export default function App() {
     } else {
       const imported = importApplicationsCsv(text, resumes);
       if (imported.length > 0) {
-        setApplications((prev) => [...imported, ...prev]);
+        setApplications((prev) => {
+          const fresh = imported.filter(
+            (row) => !findDuplicateApplication(row, prev)
+          );
+          return fresh.length > 0 ? [...fresh, ...prev] : prev;
+        });
       }
     }
     e.target.value = "";
@@ -958,7 +966,13 @@ export default function App() {
           <ApplicationModal
             initial={editing}
             resumes={resumes}
+            existingApplications={applications}
             isNew={isCreating || isNewDraft}
+            onSelectExisting={(app) => {
+              setIsCreating(false);
+              setIsNewDraft(false);
+              setEditing(app);
+            }}
             onClose={() => {
               setIsCreating(false);
               setIsNewDraft(false);
