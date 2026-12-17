@@ -10,6 +10,7 @@ export interface ParsedApplicationFields {
   position?: string;
   source?: ApplicationSource;
   status?: ApplicationStatus;
+  dateApplied?: string;
   applicationUrl?: string;
   contactPerson?: string;
   contactEmail?: string;
@@ -22,6 +23,43 @@ function titleCaseSlug(slug: string): string {
     .replace(/[-_]+/g, " ")
     .replace(/\b\w/g, (ch) => ch.toUpperCase())
     .trim();
+}
+
+export function extractRelativeDateIso(text: string): string | undefined {
+  const lower = text.toLowerCase();
+  const daysAgo = lower.match(/\b(\d+)\s*(?:d|day|days)\s+ago\b/);
+  if (daysAgo) {
+    const n = Math.min(365, Number(daysAgo[1]) || 0);
+    return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  }
+  const weeksAgo = lower.match(/\b(\d+)\s*(?:w|wk|wks|week|weeks)\s+ago\b/);
+  if (weeksAgo) {
+    const n = Math.min(52, Number(weeksAgo[1]) || 0) * 7;
+    return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  }
+  const monthsAgo = lower.match(/\b(\d+)\s*(?:mo|mos|month|months)\s+ago\b/);
+  if (monthsAgo) {
+    const n = Math.min(24, Number(monthsAgo[1]) || 0) * 30;
+    return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  }
+  if (/\byesterday\b/.test(lower)) {
+    return new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  }
+  if (/\b(?:today|just now|\d+\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\s+ago)\b/.test(lower)) {
+    return new Date().toISOString().slice(0, 10);
+  }
+  const isoMatch = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  if (isoMatch) return isoMatch[1];
+  const monthDateMatch = text.match(
+    /\b(?:applied|sent|submitted)\s+(?:on\s+)?([A-Za-z]{3,9}\s+\d{1,2},?\s+20\d{2}|\d{1,2}\s+[A-Za-z]{3,9}\s+20\d{2})\b/i
+  );
+  if (monthDateMatch) {
+    const parsed = new Date(monthDateMatch[1]);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString().slice(0, 10);
+    }
+  }
+  return undefined;
 }
 
 export function parseApplicationUrl(rawUrl: string): ParsedApplicationFields {
@@ -375,11 +413,14 @@ export async function parseApplicationText(
   const aiResult = await tryChromeBuiltInAi(text);
   const urlHints = applicationUrl ? parseApplicationUrl(applicationUrl) : {};
 
+  const dateApplied = extractRelativeDateIso(text);
+
   return {
     company: aiResult?.company || company || urlHints.company || undefined,
     position: aiResult?.position || position || urlHints.position || undefined,
     source,
     status,
+    dateApplied,
     followUpDate,
     applicationUrl: aiResult?.applicationUrl || applicationUrl || undefined,
     contactPerson: aiResult?.contactPerson || contactPerson || undefined,
@@ -486,11 +527,22 @@ export async function parseMultipleApplications(
     if (seen.has(key)) continue;
     seen.add(key);
 
+    // Look near this role title in rawLines for relative date (e.g. "Application sent 2 days ago")
+    const rawIdx = rawLines.findIndex(
+      (rl) => rl.toLowerCase() === line.toLowerCase()
+    );
+    const nearbyChunk =
+      rawIdx >= 0 ? rawLines.slice(rawIdx, rawIdx + 5).join(" ") : "";
+    const cardDate = extractRelativeDateIso(nearbyChunk) ?? single.dateApplied;
+    const cardApplied =
+      /application sent/i.test(nearbyChunk) || isNaukriAppliedList;
+
     items.push({
       company,
       position: line,
       source: defaultSource,
-      status: isNaukriAppliedList ? "Applied" : (single.status ?? "To Apply"),
+      status: cardApplied ? "Applied" : (single.status ?? "To Apply"),
+      dateApplied: cardDate,
       jdNotes: `${line} at ${company}`,
     });
   }

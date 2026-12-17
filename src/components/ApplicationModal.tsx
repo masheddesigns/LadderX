@@ -163,6 +163,10 @@ export function ApplicationModal({
         next.status = parsed.status;
         filled.push("Status");
       }
+      if (parsed.dateApplied) {
+        next.dateApplied = parsed.dateApplied;
+        filled.push("Date");
+      }
       if (parsed.followUpDate) {
         next.followUpDate = parsed.followUpDate;
       }
@@ -304,7 +308,7 @@ export function ApplicationModal({
         portfolioLink: matchedResume?.portfolioUrl ?? form.portfolioLink,
         source: item.fields.source ?? form.source,
         applicationUrl: item.fields.applicationUrl ?? "",
-        dateApplied: today,
+        dateApplied: item.fields.dateApplied ?? today,
         followUpDate: item.fields.followUpDate ?? addDays(today, 5),
         contactPerson: item.fields.contactPerson ?? "",
         contactEmail: item.fields.contactEmail ?? "",
