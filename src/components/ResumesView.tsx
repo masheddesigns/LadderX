@@ -32,7 +32,11 @@ import {
   type ResumeSectionId,
   type ResumeTemplate,
 } from "../types";
-import { evaluateAtsScore, generateCoverLetter } from "../utils/atsScorer";
+import {
+  auditRoleBullets,
+  evaluateAtsScore,
+  generateCoverLetter,
+} from "../utils/atsScorer";
 import { buildResumeMarketCoach } from "../utils/careerLadder";
 import { extractTextFromFile, parseResumeText } from "../utils/resumeParser";
 import { ResumePreview } from "./ResumePreview";
@@ -726,6 +730,33 @@ export function ResumesView({
               >
                 <X className="h-4 w-4" />
               </button>
+            </div>
+            <div className="grid grid-cols-5 gap-1.5 rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-2">
+              {atsEval.sectionScores.map((s) => {
+                const pct = Math.round((s.score / s.max) * 100);
+                return (
+                  <div key={s.label} className="space-y-1 text-center">
+                    <div className="truncate text-[9px] text-zinc-400">
+                      {s.label}
+                    </div>
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-800">
+                      <div
+                        style={{ width: `${pct}%` }}
+                        className={`h-full rounded-full ${
+                          pct >= 80
+                            ? "bg-emerald-400"
+                            : pct >= 55
+                              ? "bg-amber-400"
+                              : "bg-rose-400"
+                        }`}
+                      />
+                    </div>
+                    <div className="text-[10px] font-semibold tabular-nums text-zinc-200">
+                      {s.score}/{s.max}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             <div className="space-y-2">
               {atsEval.checks.map((chk) => (
@@ -1640,6 +1671,39 @@ export function ResumesView({
                       className="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100"
                     />
                     </LabeledField>
+                    {(() => {
+                      const audit = auditRoleBullets(exp.bullets);
+                      const nonEmpty = exp.bullets.filter((b) => b.trim()).length;
+                      if (nonEmpty === 0) return null;
+                      const hints: string[] = [];
+                      if (audit.passiveCount > 0) {
+                        hints.push(
+                          `${audit.passiveCount} passive opener (replace "Responsible for")`
+                        );
+                      } else if (audit.missingActionOpener > 0) {
+                        hints.push(
+                          `${audit.missingActionOpener} bullet(s) don't start with an action verb`
+                        );
+                      }
+                      if (audit.missingMetricCount === nonEmpty) {
+                        hints.push("Add numbers (%, $, users) to show impact");
+                      }
+                      if (audit.tooLongCount > 0) {
+                        hints.push(`${audit.tooLongCount} bullet >40 words`);
+                      }
+                      if (hints.length === 0) {
+                        return (
+                          <div className="text-[10px] font-medium text-emerald-400">
+                            ✓ Strong bullets (action verbs + metrics)
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="text-[10px] text-amber-300/90">
+                          Tip: {hints.join(" · ")}
+                        </div>
+                      );
+                    })()}
                     <div className="flex justify-end">
                       <InlineLinkAdder
                         defaultLabel="Live site"

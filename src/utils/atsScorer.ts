@@ -6,13 +6,59 @@ export interface AtsCheckItem {
   detail: string;
 }
 
+export interface AtsSectionScore {
+  label: string;
+  score: number;
+  max: number;
+}
+
 export interface AtsEvaluation {
   overallScore: number; // 0-100
   grade: "Excellent" | "Strong" | "Needs Work";
   checks: AtsCheckItem[];
+  sectionScores: AtsSectionScore[];
   jdMatchScore: number | null; // 0-100 if JD provided
   matchedKeywords: string[];
   missingKeywords: string[];
+}
+
+export interface BulletAuditSummary {
+  passiveCount: number;
+  missingActionOpener: number;
+  missingMetricCount: number;
+  tooLongCount: number;
+}
+
+export function auditRoleBullets(bullets: string[]): BulletAuditSummary {
+  const nonEmpty = bullets.map((b) => b.trim()).filter(Boolean);
+  let passiveCount = 0;
+  let missingActionOpener = 0;
+  let missingMetricCount = 0;
+  let tooLongCount = 0;
+
+  for (const b of nonEmpty) {
+    if (WEAK_OPENERS_RE.test(b)) passiveCount += 1;
+    const firstWord = b
+      .toLowerCase()
+      .split(/\s+/)[0]
+      ?.replace(/[^a-z]/g, "");
+    if (!firstWord || !ACTION_VERBS.has(firstWord)) {
+      missingActionOpener += 1;
+    }
+    if (!/\d+[%+kKmMbBxX$€£₹★*]?|\b\d{2,}\b/.test(b)) {
+      missingMetricCount += 1;
+    }
+    if (b.split(/\s+/).length > 40) {
+      tooLongCount += 1;
+    }
+  }
+
+  return {
+    passiveCount,
+    missingActionOpener,
+    missingMetricCount,
+    tooLongCount,
+  };
 }
 
 const ACTION_VERBS = new Set([
@@ -530,10 +576,19 @@ export function evaluateAtsScore(
   const grade: AtsEvaluation["grade"] =
     score >= 85 ? "Excellent" : score >= 65 ? "Strong" : "Needs Work";
 
+  const sectionScores: AtsSectionScore[] = [
+    { label: "Contact", score: contactPts, max: 18 },
+    { label: "Summary", score: summaryPts, max: 14 },
+    { label: "Impact", score: expPts, max: 30 },
+    { label: "Skills & Proof", score: structPts, max: 20 },
+    { label: "Layout", score: layoutPts, max: 18 },
+  ];
+
   return {
     overallScore: Math.min(100, score),
     grade,
     checks,
+    sectionScores,
     jdMatchScore,
     matchedKeywords: matchedKeywords.slice(0, 14),
     missingKeywords: missingKeywords.slice(0, 10),
