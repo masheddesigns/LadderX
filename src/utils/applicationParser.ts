@@ -290,6 +290,7 @@ export async function parseApplicationText(
     const letters = (line.match(/[a-zA-Z]/g) ?? []).length;
     const symbols = (line.match(/[^a-zA-Z0-9\s.,/&()-]/g) ?? []).length;
     if (letters < 3) return true;
+    if (/[=~<>\\|]/.test(line)) return true;
     if (symbols > letters * 0.4) return true;
     if (/\b(under \d+ applicants|past \d+ hours|in my network|easy apply)\b/i.test(line)) {
       return true;
