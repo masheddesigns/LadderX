@@ -38,6 +38,8 @@ interface SupportModalProps {
   onImportBackup: () => void;
   onExportBackup: () => void;
   onClearAll: () => void;
+  autoExpireDays?: number;
+  onChangeAutoExpireDays?: (days: number) => void;
   onOpenOnboarding?: () => void;
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
@@ -62,6 +64,8 @@ export function SupportModal({
   onImportBackup,
   onExportBackup,
   onClearAll,
+  autoExpireDays = 45,
+  onChangeAutoExpireDays,
   onOpenOnboarding,
   onOpenPrivacy,
   onOpenTerms,
@@ -319,6 +323,23 @@ export function SupportModal({
                 Delete All
               </button>
             )}
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-2.5 text-[11px]">
+            <span className="text-zinc-400">
+              Auto-expire Ghosted apps
+            </span>
+            <select
+              value={autoExpireDays}
+              onChange={(e) =>
+                onChangeAutoExpireDays?.(Number(e.target.value))
+              }
+              className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-200 focus:border-indigo-500 focus:outline-none"
+            >
+              <option value={30}>After 30 days</option>
+              <option value={45}>After 45 days (Recommended)</option>
+              <option value={60}>After 60 days</option>
+              <option value={0}>Never (Keep all)</option>
+            </select>
           </div>
           <div className="flex items-center gap-2 border-t border-zinc-800/80 pt-2.5 sm:hidden">
             <button

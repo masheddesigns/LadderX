@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Search } from "lucide-react";
+import { ArrowUpRight, Ghost, Search, Trash2 } from "lucide-react";
 import {
   STATUS_ORDER,
   type ApplicationStatus,
@@ -14,6 +14,16 @@ interface TableViewProps {
   resumes: ResumeDocument[];
   onSelect: (app: JobApplication) => void;
   onUpdate: (id: string, patch: Partial<JobApplication>) => void;
+  onBulkUpdate?: (ids: string[], patch: Partial<JobApplication>) => void;
+  onBulkDelete?: (ids: string[]) => void;
+}
+
+function getStaleDays(app: JobApplication): number {
+  if (app.status !== "Applied" && app.status !== "Outreach Sent") return 0;
+  if (!app.dateApplied) return 0;
+  const diff = Date.now() - new Date(app.dateApplied).getTime();
+  if (Number.isNaN(diff)) return 0;
+  return Math.floor(diff / 86400000);
 }
 
 export function TableView({
@@ -21,6 +31,8 @@ export function TableView({
   resumes,
   onSelect,
   onUpdate,
+  onBulkUpdate,
+  onBulkDelete,
 }: TableViewProps) {
   const [query, setQuery] = useState("");
   const [tierFilter, setTierFilter] = useState<"ALL" | ApplicationTier>("ALL");
@@ -28,6 +40,7 @@ export function TableView({
   const [statusFilter, setStatusFilter] = useState<"ALL" | ApplicationStatus>(
     "ALL"
   );
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -108,8 +121,71 @@ export function TableView({
       </div>
 
       {/* Mobile Card List */}
+      {selectedIds.size > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-xs">
+          <span className="font-medium text-indigo-200">
+            {selectedIds.size} selected
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {onBulkUpdate && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onBulkUpdate([...selectedIds], { status: "Ghosted" });
+                    setSelectedIds(new Set());
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-purple-500/30 bg-purple-500/15 px-2.5 py-1 text-[11px] font-medium text-purple-200 hover:bg-purple-500/25"
+                >
+                  <Ghost className="h-3 w-3" />
+                  Mark Ghosted
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onBulkUpdate([...selectedIds], { status: "Applied" });
+                    setSelectedIds(new Set());
+                  }}
+                  className="rounded-md border border-sky-500/30 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/25"
+                >
+                  Mark Applied
+                </button>
+              </>
+            )}
+            {onBulkDelete && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Delete ${selectedIds.size} selected application(s)?`
+                    )
+                  ) {
+                    onBulkDelete([...selectedIds]);
+                    setSelectedIds(new Set());
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-500/25"
+              >
+                <Trash2 className="h-3 w-3" />
+                Delete
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="text-[11px] text-zinc-400 hover:text-zinc-200"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-3 md:hidden">
-        {filtered.map((app) => (
+        {filtered.map((app) => {
+          const staleDays = getStaleDays(app);
+          return (
           <div
             key={app.id}
             onClick={() => onSelect(app)}
@@ -117,7 +193,7 @@ export function TableView({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-medium text-zinc-100">
                     {app.company}
                   </span>
@@ -126,8 +202,16 @@ export function TableView({
                       {app.fitScore}/5
                     </span>
                   )}
+                  {staleDays >= 21 && (
+                    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                      {staleDays}d stale
+                    </span>
+                  )}
                 </div>
-                <p className="truncate text-xs text-zinc-400">{app.position}</p>
+                <p className="truncate text-xs text-zinc-400">
+                  {app.position}
+                  {app.salary ? ` · ${app.salary}` : ""}
+                </p>
               </div>
               <TierBadge tier={app.tier} />
             </div>
@@ -168,7 +252,8 @@ export function TableView({
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
         {filtered.length === 0 && (
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-10 text-center text-sm text-zinc-500">
             No applications yet. Click Add or load Demo Data from the Dashboard.
@@ -181,6 +266,24 @@ export function TableView({
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-zinc-800 text-xs font-medium text-zinc-400">
+              <th className="w-8 px-3 py-3">
+                <input
+                  type="checkbox"
+                  aria-label="Select all"
+                  checked={
+                    filtered.length > 0 &&
+                    filtered.every((a) => selectedIds.has(a.id))
+                  }
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelectedIds(new Set(filtered.map((a) => a.id)));
+                    } else {
+                      setSelectedIds(new Set());
+                    }
+                  }}
+                  className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-950 accent-indigo-500"
+                />
+              </th>
               <th className="px-4 py-3">Company & Role</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Tier</th>
@@ -192,14 +295,36 @@ export function TableView({
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800/70">
-            {filtered.map((app) => (
+            {filtered.map((app) => {
+              const staleDays = getStaleDays(app);
+              const isSelected = selectedIds.has(app.id);
+              return (
               <tr
                 key={app.id}
                 onClick={() => onSelect(app)}
-                className="cursor-pointer transition hover:bg-zinc-900/90"
+                className={`cursor-pointer transition hover:bg-zinc-900/90 ${
+                  isSelected ? "bg-indigo-500/5" : ""
+                }`}
               >
+                <td
+                  className="px-3 py-3"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${app.company}`}
+                    checked={isSelected}
+                    onChange={(e) => {
+                      const next = new Set(selectedIds);
+                      if (e.target.checked) next.add(app.id);
+                      else next.delete(app.id);
+                      setSelectedIds(next);
+                    }}
+                    className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-950 accent-indigo-500"
+                  />
+                </td>
                 <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-zinc-100">
                       {app.company}
                     </span>
@@ -208,8 +333,24 @@ export function TableView({
                         {app.fitScore}/5
                       </span>
                     )}
+                    {staleDays >= 21 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onUpdate(app.id, { status: "Ghosted" });
+                        }}
+                        className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300 hover:bg-amber-500/20"
+                        title={`No update in ${staleDays} days — click to mark Ghosted`}
+                      >
+                        {staleDays}d · Ghost?
+                      </button>
+                    )}
                   </div>
-                  <div className="text-xs text-zinc-400">{app.position}</div>
+                  <div className="text-xs text-zinc-400">
+                    {app.position}
+                    {app.salary ? ` · ${app.salary}` : ""}
+                  </div>
                 </td>
                 <td
                   className="px-4 py-3"
@@ -265,11 +406,12 @@ export function TableView({
                   {app.followUpDate || "—"}
                 </td>
               </tr>
-            ))}
+              );
+            })}
             {filtered.length === 0 && (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={9}
                   className="px-4 py-10 text-center text-sm text-zinc-500"
                 >
                   No applications match your filters.

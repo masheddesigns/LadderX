@@ -134,6 +134,16 @@ export default function App() {
   const [lastSyncedAt, setLastSyncedAt] = useState("");
   const [syncError, setSyncError] = useState("");
   const [sharedResume, setSharedResume] = useState<ResumeDocument | null>(null);
+  const [autoExpireDays, setAutoExpireDays] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem("ladderx_auto_expire_ghosted");
+      if (raw === "0") return 0;
+      const n = Number(raw);
+      return Number.isFinite(n) && n > 0 ? n : 45;
+    } catch {
+      return 45;
+    }
+  });
   const [statusToast, setStatusToast] = useState<{
     id: number;
     company: string;
@@ -325,25 +335,120 @@ export default function App() {
   };
 
   const handleSave = (app: JobApplication) => {
+    const today = new Date().toISOString().slice(0, 10);
     const existing = applications.find((p) => p.id === app.id);
+    const baseHistory = existing?.statusHistory ?? app.statusHistory ?? [];
+    const nextHistory =
+      !existing || existing.status !== app.status
+        ? [...baseHistory, { status: app.status, date: today }]
+        : baseHistory;
+    const enriched: JobApplication = {
+      ...app,
+      statusHistory: nextHistory,
+      ghostedAt:
+        app.status === "Ghosted"
+          ? existing?.ghostedAt || app.ghostedAt || today
+          : undefined,
+    };
     setApplications((prev) => {
-      const exists = prev.some((p) => p.id === app.id);
-      return exists ? prev.map((p) => (p.id === app.id ? app : p)) : [app, ...prev];
+      const exists = prev.some((p) => p.id === enriched.id);
+      return exists
+        ? prev.map((p) => (p.id === enriched.id ? enriched : p))
+        : [enriched, ...prev];
     });
-    if (!existing || existing.status !== app.status) {
-      notifyStatusUpdate(app.company || "Application", app.status);
+    if (!existing || existing.status !== enriched.status) {
+      notifyStatusUpdate(enriched.company || "Application", enriched.status);
     }
   };
 
   const handleUpdate = (id: string, patch: Partial<JobApplication>) => {
+    const today = new Date().toISOString().slice(0, 10);
     if (patch.status) {
       const target = applications.find((p) => p.id === id);
       notifyStatusUpdate(target?.company || "Application", patch.status);
     }
     setApplications((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...patch } : p))
+      prev.map((p) => {
+        if (p.id !== id) return p;
+        const nextStatus = patch.status ?? p.status;
+        const nextHistory =
+          patch.status && patch.status !== p.status
+            ? [...(p.statusHistory ?? []), { status: patch.status, date: today }]
+            : p.statusHistory;
+        return {
+          ...p,
+          ...patch,
+          statusHistory: nextHistory,
+          ghostedAt:
+            nextStatus === "Ghosted"
+              ? p.ghostedAt || today
+              : patch.status
+                ? undefined
+                : p.ghostedAt,
+        };
+      })
     );
   };
+
+  const handleBulkUpdate = (
+    ids: string[],
+    patch: Partial<JobApplication>
+  ) => {
+    const idSet = new Set(ids);
+    const today = new Date().toISOString().slice(0, 10);
+    setApplications((prev) =>
+      prev.map((p) => {
+        if (!idSet.has(p.id)) return p;
+        const nextStatus = patch.status ?? p.status;
+        const nextHistory =
+          patch.status && patch.status !== p.status
+            ? [...(p.statusHistory ?? []), { status: patch.status, date: today }]
+            : p.statusHistory;
+        return {
+          ...p,
+          ...patch,
+          statusHistory: nextHistory,
+          ghostedAt:
+            nextStatus === "Ghosted"
+              ? p.ghostedAt || today
+              : patch.status
+                ? undefined
+                : p.ghostedAt,
+        };
+      })
+    );
+    if (patch.status) {
+      notifyStatusUpdate(`${ids.length} apps`, patch.status);
+    }
+  };
+
+  const handleBulkDelete = (ids: string[]) => {
+    const idSet = new Set(ids);
+    setApplications((prev) => prev.filter((p) => !idSet.has(p.id)));
+  };
+
+  useEffect(() => {
+    if (autoExpireDays <= 0) return;
+    const cutoffMs = autoExpireDays * 86400000;
+    const now = Date.now();
+    setApplications((prev) => {
+      const kept = prev.filter((app) => {
+        if (app.status !== "Ghosted") return true;
+        const refDate = app.ghostedAt || app.dateApplied;
+        if (!refDate) return true;
+        const ageMs = now - new Date(refDate).getTime();
+        return Number.isNaN(ageMs) || ageMs < cutoffMs;
+      });
+      const expiredCount = prev.length - kept.length;
+      if (expiredCount > 0) {
+        notifyStatusUpdate(
+          `Expired ${expiredCount} ghosted`,
+          `>${autoExpireDays}d`
+        );
+      }
+      return expiredCount > 0 ? kept : prev;
+    });
+  }, [autoExpireDays]);
 
   const handleDelete = (id: string) => {
     setApplications((prev) => prev.filter((p) => p.id !== id));
@@ -768,6 +873,8 @@ export default function App() {
                   setEditing(app);
                 }}
                 onUpdate={handleUpdate}
+                onBulkUpdate={handleBulkUpdate}
+                onBulkDelete={handleBulkDelete}
               />
             )}
             {tab === "board" && (
@@ -918,6 +1025,18 @@ export default function App() {
             onImportBackup={() => fileInputRef.current?.click()}
             onExportBackup={handleExportBackup}
             onClearAll={handleClearAll}
+            autoExpireDays={autoExpireDays}
+            onChangeAutoExpireDays={(days) => {
+              setAutoExpireDays(days);
+              try {
+                localStorage.setItem(
+                  "ladderx_auto_expire_ghosted",
+                  String(days)
+                );
+              } catch {
+                // ignore
+              }
+            }}
             onOpenOnboarding={() => {
               setSupportOpen(false);
               setOnboardingOpen(true);
@@ -972,6 +1091,36 @@ export default function App() {
               setIsCreating(false);
               setIsNewDraft(false);
               setEditing(app);
+            }}
+            onMergeExisting={(existing, draft) => {
+              const today = new Date().toISOString().slice(0, 10);
+              const nextStatus =
+                draft.status !== "To Apply" ? draft.status : existing.status;
+              const nextHistory =
+                nextStatus !== existing.status
+                  ? [
+                      ...(existing.statusHistory ?? []),
+                      { status: nextStatus, date: today },
+                    ]
+                  : existing.statusHistory;
+              handleSave({
+                ...existing,
+                status: nextStatus,
+                statusHistory: nextHistory,
+                salary: draft.salary?.trim() || existing.salary,
+                applicationUrl:
+                  draft.applicationUrl.trim() || existing.applicationUrl,
+                contactPerson:
+                  draft.contactPerson.trim() || existing.contactPerson,
+                contactEmail:
+                  draft.contactEmail.trim() || existing.contactEmail,
+                jdNotes: draft.jdNotes.trim() || existing.jdNotes,
+                fitScore: draft.fitScore ?? existing.fitScore,
+                followUpDate: draft.followUpDate || existing.followUpDate,
+              });
+              setIsCreating(false);
+              setIsNewDraft(false);
+              setEditing(null);
             }}
             onClose={() => {
               setIsCreating(false);

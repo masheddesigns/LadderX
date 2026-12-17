@@ -140,6 +140,9 @@ export interface JobApplication {
   jdNotes: string;
   outreachNote: string;
   fitScore?: number;
+  salary?: string;
+  ghostedAt?: string; // YYYY-MM-DD when moved to Ghosted
+  statusHistory?: { status: ApplicationStatus; date: string }[];
 }
 
 export interface TargetCompany {

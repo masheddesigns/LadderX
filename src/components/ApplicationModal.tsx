@@ -45,6 +45,7 @@ interface ApplicationModalProps {
   onSave: (app: JobApplication) => void;
   onDelete?: (id: string) => void;
   onSelectExisting?: (app: JobApplication) => void;
+  onMergeExisting?: (existing: JobApplication, draft: JobApplication) => void;
 }
 
 function addDays(dateStr: string, days: number): string {
@@ -62,6 +63,7 @@ export function ApplicationModal({
   onSave,
   onDelete,
   onSelectExisting,
+  onMergeExisting,
 }: ApplicationModalProps) {
   const today = new Date().toISOString().slice(0, 10);
   const defaultResume = resumes[0];
@@ -105,6 +107,7 @@ export function ApplicationModal({
       followUpDate: addDays(today, 5),
       contactPerson: "",
       contactEmail: "",
+      salary: "",
       jdNotes: "",
       outreachNote: "",
     }
@@ -788,7 +791,33 @@ export function ApplicationModal({
               placeholder="Click Generate & Copy Outreach for a tailored message..."
               className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none"
             />
+            <input
+              type="text"
+              value={form.salary ?? ""}
+              onChange={(e) => setForm({ ...form, salary: e.target.value })}
+              placeholder="Compensation / Salary (e.g. ₹24–30 LPA or $140k–$160k)"
+              className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none"
+            />
           </div>
+
+          {form.statusHistory && form.statusHistory.length > 0 && (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                Status Timeline
+              </span>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                {form.statusHistory.map((h, i) => (
+                  <span
+                    key={`${h.status}-${h.date}-${i}`}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-zinc-300"
+                  >
+                    <strong className="text-indigo-300">{h.status}</strong>
+                    <span className="text-zinc-500">{h.date}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {isNew &&
             (() => {
@@ -803,15 +832,26 @@ export function ApplicationModal({
                       {dup.position} ({dup.status} on {dup.dateApplied})
                     </span>
                   </div>
-                  {onSelectExisting && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectExisting(dup)}
-                      className="shrink-0 rounded-md border border-amber-500/40 bg-amber-500/20 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-500/30"
-                    >
-                      Open Existing
-                    </button>
-                  )}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {onMergeExisting && (
+                      <button
+                        type="button"
+                        onClick={() => onMergeExisting(dup, form)}
+                        className="rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-amber-400"
+                      >
+                        Merge &amp; Update
+                      </button>
+                    )}
+                    {onSelectExisting && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectExisting(dup)}
+                        className="rounded-md border border-amber-500/40 bg-amber-500/20 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-500/30"
+                      >
+                        Open Existing
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })()}
