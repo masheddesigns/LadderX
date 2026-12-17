@@ -185,33 +185,53 @@ export function TableView({
       <div className="space-y-3 md:hidden">
         {filtered.map((app) => {
           const staleDays = getStaleDays(app);
+          const isSelected = selectedIds.has(app.id);
           return (
           <div
             key={app.id}
             onClick={() => onSelect(app)}
-            className="cursor-pointer space-y-2.5 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4"
+            className={`cursor-pointer space-y-2.5 rounded-xl border p-4 transition ${
+              isSelected
+                ? "border-indigo-500/50 bg-indigo-500/5"
+                : "border-zinc-800 bg-zinc-900/60"
+            }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate font-medium text-zinc-100">
-                    {app.company}
-                  </span>
-                  {app.fitScore && (
-                    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
-                      {app.fitScore}/5
+              <div className="flex min-w-0 items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${app.company}`}
+                  checked={isSelected}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => {
+                    const next = new Set(selectedIds);
+                    if (e.target.checked) next.add(app.id);
+                    else next.delete(app.id);
+                    setSelectedIds(next);
+                  }}
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-zinc-700 bg-zinc-950 accent-indigo-500"
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate font-medium text-zinc-100">
+                      {app.company}
                     </span>
-                  )}
-                  {staleDays >= 21 && (
-                    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-                      {staleDays}d stale
-                    </span>
-                  )}
+                    {app.fitScore && (
+                      <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
+                        {app.fitScore}/5
+                      </span>
+                    )}
+                    {staleDays >= 21 && (
+                      <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                        {staleDays}d stale
+                      </span>
+                    )}
+                  </div>
+                  <p className="truncate text-xs text-zinc-400">
+                    {app.position}
+                    {app.salary ? ` · ${app.salary}` : ""}
+                  </p>
                 </div>
-                <p className="truncate text-xs text-zinc-400">
-                  {app.position}
-                  {app.salary ? ` · ${app.salary}` : ""}
-                </p>
               </div>
               <TierBadge tier={app.tier} />
             </div>

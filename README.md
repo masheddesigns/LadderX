@@ -24,15 +24,19 @@ A fast, mobile-first **ATS Resume Builder, PDF/DOCX Resume Parser, JD Keyword Ma
   - **Typography & Page Controls:** Font family (`Sans` / `Serif`), accent color, font size, line spacing, page margins, zoom, and live multi-page A4 preview.
 - **1-Click Vector `.pdf` Download:** Generates selectable, clickable multi-page A4 PDFs via `@react-pdf/renderer`, plus clean `@media print` support.
 
-### 2. Universal ATS Rating & JD Keyword Matcher
-- **Live ATS Score (`0–100`):** Audits contact & links, summary length, quantified impact & action verbs, bullet hygiene (flags passive openers & overly long bullets), skills/education, and ATS layout safety.
-- **JD Keyword Match (`%`):** Extracts 2-word phrases (bigrams), stemmed keywords, and cross-industry aliases from any pasted Job Description, weighting experience hits higher than skills-only hits.
-- **1-Click Tailored Cover Letter:** Generates and copies a tailored cover letter from your active resume and target JD.
+### 2. Universal ATS Rating, Bullet Coach & Cover Letter Studio
+- **OpenResume + Resume-Matcher ATS Rubric (`0–100`):** Audits Contact & Links, Headline & Summary, Impact & Action-Verb Openers, Skills/Projects/Education, and Layout Safety with a visual **ATS Score Ring** and 5 section progress bars.
+- **Inline Work Experience Bullet Coach:** Flags passive openers, missing action-verb starters, missing metrics (`%`, `$`, users), and >40-word bullets as you type.
+- **Resume Improvement & Recognition Coach:** Cross-references your active resume against all saved Job Descriptions in your tracker, showing section-by-section advice, 1-click `+ Add from JDs` skill chips, and recognition tips.
+- **Cover Letter Studio:** Generates tailored cover letters in 4 frameworks (**Impact & Metrics**, **Startup Builder**, **Senior / Exec**, **Short / Referral**) with JD keyword weaving, email subject line, and matching **A4 PDF export**.
+- **Share with HR Pack:** Generates a zero-backend read-only `#share=...` resume link + editable HR intro message.
 
-### 3. Job Application Tracker, Dashboard & Watchlist
-- **Executive Dashboard:** Live KPIs (`Active Pipeline`, `Tier 1 Focus`, `Follow-Ups Due`, `Interview Rate`), **Action Queue**, **Resume Performance**, **Channel Breakdown**, and **Pipeline Stages**.
-- **Applications Table & Kanban Board:** Search, filter (`Tier`, `Resume`, `Status`), inline status updates, custom **Other** application source input, slide-over detail drawer (mobile bottom sheet) with **Score JD vs Resume (`1–5`)** and **Generate & Copy Outreach**, and snap-scrolling Kanban stage progression.
-- **Target Companies Watchlist:** Track direct company career pages, 7-day check reminders, and 1-click **Log Apply**.
+### 3. Smart Application Tracker, Quick Import & Career Ladder
+- **Quick Import (Text, Multi-Screenshot OCR, Posters & 1-Click Bookmarklet):** Paste LinkedIn/Naukri/Indeed text, scan single or multiple screenshots (`tesseract.js` with dark-mode preprocessing), extract hiring posters (including `www.` URLs, HR emails, and split-line titles), parse relative dates (`2 days ago`) & multi-currency salaries (`LPA`, `USD`, `GBP`, `EUR`, `AED`), or grab open jobs in 1 click with the **Send to LadderX** bookmarklet.
+- **Regional Job Boards & Duplicate Protection:** Grouped presets for **India, US, UK, UAE & Global** portals, plus automatic duplicate detection with **Open Existing** and **Merge & Update**.
+- **Executive Dashboard, Digest & Career Ladder:** Live **Job Search Digest** (`Day N`, daily goal, streak, pace), **Career Ladder & Income Growth** (4-stage interactive unlock checklist, readiness breakdown, target role goal), **Candidate Profile & Workspace Audit**, and color-coded **Pipeline Stages**.
+- **Table, Bulk Actions & Kanban Board:** Bulk-select checkboxes, **21d+ Stale** badges, **45-day Auto-Expire Ghosted** (configurable `30d / 45d / 60d / Never`), Status Timeline, and a color-coded **Board** with status sub-tabs, sort controls, and web drag-and-drop.
+- **Target Companies Watchlist & Goal-Based Onboarding:** Track direct career pages with 7-day check reminders, plus a first-visit onboarding flow that routes resume-only or full-pipeline users straight to their goal.
 
 ### 4. Private Google Drive Sync, Auto-Save & Mobile-First PWA
 - **Google Sign-In & Drive Cloud Sync:** Optional OAuth sign-in syncs resumes, applications, and watchlist privately to your own Google Drive (`drive.appdata` hidden app folder) across desktop and mobile.

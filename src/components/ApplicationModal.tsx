@@ -493,6 +493,19 @@ export function ApplicationModal({
                         </>
                       )}
                     </button>
+                    {(quickText.trim() || batchItems.length > 0) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickText("");
+                          setBatchItems([]);
+                          setImportNotice("");
+                        }}
+                        className="rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-400 hover:text-zinc-200"
+                      >
+                        Clear
+                      </button>
+                    )}
                     {importNotice && (
                       <span className="text-[11px] font-medium text-emerald-300">
                         {importNotice}
