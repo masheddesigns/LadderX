@@ -27,7 +27,10 @@ import {
   type JobApplication,
   type ResumeDocument,
 } from "../types";
-import { buildCareerLadderInsight } from "../utils/careerLadder";
+import {
+  buildCareerLadderInsight,
+  buildUserProfileSummary,
+} from "../utils/careerLadder";
 import { ResumeBadge, STATUS_THEME, StatusBadge } from "./StatusBadge";
 
 interface DashboardViewProps {
@@ -93,6 +96,7 @@ export function DashboardView({
   const [goalDraft, setGoalDraft] = useState(String(dailyGoal));
 
   const career = buildCareerLadderInsight(resumes, applications, targetRole);
+  const profile = buildUserProfileSummary(resumes, applications, targetRole);
   const [selectedStage, setSelectedStage] = useState<number | null>(null);
   const activeStage = career.stages[selectedStage ?? career.stageIndex] ?? career.stages[0];
 
@@ -990,6 +994,70 @@ export function DashboardView({
                 {act.ctaLabel}
                 <ArrowUpRight className="h-3 w-3" />
               </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Candidate Profile & Workspace Audit */}
+      <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-zinc-100">
+                {profile.name} · Career Profile
+              </h2>
+              {profile.location && (
+                <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-0.5 text-[11px] text-zinc-400">
+                  {profile.location}
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-zinc-400">{profile.headline}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-300">
+            <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1">
+              Resume: <strong className="text-zinc-100">{profile.primaryResumeName}</strong>
+            </span>
+            <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1">
+              Best Channel: <strong className="text-indigo-300">{profile.bestChannel}</strong>
+            </span>
+          </div>
+        </div>
+
+        {(profile.targetRoles.length > 0 || profile.topSkills.length > 0) && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {profile.targetRoles.map((r) => (
+              <span
+                key={r}
+                className="rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-300"
+              >
+                Target: {r}
+              </span>
+            ))}
+            {profile.topSkills.map((sk) => (
+              <span
+                key={sk}
+                className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[11px] text-zinc-300"
+              >
+                {sk}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {profile.improvementAreas.map((item) => (
+            <div
+              key={item.area}
+              className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 text-xs"
+            >
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-indigo-300">
+                Improve {item.area}
+              </span>
+              <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
+                {item.tip}
+              </p>
             </div>
           ))}
         </div>

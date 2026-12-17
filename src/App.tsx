@@ -746,6 +746,7 @@ export default function App() {
             {tab === "resumes" && (
               <ResumesView
                 resumes={resumes}
+                applications={applications}
                 onSaveResume={handleSaveResume}
                 onDeleteResume={handleDeleteResume}
               />

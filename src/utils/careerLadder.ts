@@ -327,3 +327,240 @@ export function buildCareerLadderInsight(
     actions: actions.slice(0, 3),
   };
 }
+
+export interface ResumeSectionAdvice {
+  section: string;
+  status: "strong" | "improve";
+  suggestion: string;
+}
+
+export interface ResumeMarketCoach {
+  jdCount: number;
+  atsScore: number;
+  missingKeywords: string[];
+  sectionAdvice: ResumeSectionAdvice[];
+  recognitionTips: string[];
+}
+
+export function buildResumeMarketCoach(
+  resume: ResumeDocument,
+  applications: JobApplication[]
+): ResumeMarketCoach {
+  const ats = evaluateAtsScore(resume, "");
+  const resumeText = [
+    resume.headline,
+    resume.summary,
+    ...resume.skills.map((s) => `${s.label} ${s.items}`),
+    ...resume.experience.flatMap((e) => [e.role, e.subtitle, ...e.bullets]),
+    ...resume.projects.map((p) => `${p.name} ${p.description}`),
+  ].join(" ");
+  const resumeTokens = new Set(tokenizeKeywords(resumeText));
+
+  const jdApps = applications.filter((a) => a.jdNotes.trim().length > 20);
+  const jdFreq = new Map<string, number>();
+  for (const app of jdApps) {
+    for (const tok of new Set(tokenizeKeywords(app.jdNotes))) {
+      jdFreq.set(tok, (jdFreq.get(tok) ?? 0) + 1);
+    }
+  }
+
+  const missingKeywords = [...jdFreq.entries()]
+    .filter(
+      ([kw, cnt]) =>
+        !resumeTokens.has(kw) && cnt >= (jdApps.length > 1 ? 2 : 1)
+    )
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([kw]) => kw);
+
+  const bullets = resume.experience.flatMap((e) => e.bullets);
+  const quantified = bullets.filter((b) =>
+    /(\d+%|\$\d+|\d+\+|\d+x|\d+k|\d+m)/i.test(b)
+  ).length;
+  const linksCount = [
+    resume.portfolioUrl,
+    resume.linkedinUrl,
+    resume.githubUrl,
+  ].filter((u) => u.trim()).length;
+
+  const sectionAdvice: ResumeSectionAdvice[] = [
+    {
+      section: "Header & Proof Links",
+      status: linksCount >= 2 ? "strong" : "improve",
+      suggestion:
+        linksCount >= 2
+          ? "Good link coverage—keep portfolio/GitHub clickable in PDF exports."
+          : "Add Portfolio, LinkedIn, and GitHub URLs so recruiters can verify your work in 1 click.",
+    },
+    {
+      section: "Summary & Headline",
+      status: resume.summary.trim().length >= 90 ? "strong" : "improve",
+      suggestion:
+        resume.summary.trim().length >= 90
+          ? "Strong summary length—align the first sentence to the exact role title you are targeting."
+          : "Write a 2–3 sentence summary highlighting years of experience, core domain, and 1 signature outcome.",
+    },
+    {
+      section: "Work Experience Bullets",
+      status: quantified >= 3 && bullets.length >= 4 ? "strong" : "improve",
+      suggestion:
+        quantified >= 3
+          ? `${quantified} quantified bullets found—lead each with an action verb and measurable outcome.`
+          : "Add numbers (%, $, latency, users, revenue) to at least 3 bullets to stand out in recruiter screens.",
+    },
+    {
+      section: "Core Skills",
+      status: missingKeywords.length <= 2 ? "strong" : "improve",
+      suggestion:
+        missingKeywords.length > 0
+          ? `Add relevant skills appearing in your applied JDs: ${missingKeywords.slice(0, 4).join(", ")}.`
+          : "Skills align well with your saved job descriptions.",
+    },
+    {
+      section: "Projects & Recognition",
+      status:
+        resume.projects.some((p) => p.linkUrl.trim()) ||
+        resume.certifications.length > 0
+          ? "strong"
+          : "improve",
+      suggestion:
+        resume.projects.some((p) => p.linkUrl.trim())
+          ? "Live project links boost credibility—feature your highest-impact case study or repo first."
+          : "Add 1–2 flagship projects with live links/repos or certifications to build public proof.",
+    },
+  ];
+
+  const recognitionTips: string[] = [];
+  if (!resume.portfolioUrl.trim() && !resume.githubUrl.trim()) {
+    recognitionTips.push(
+      "Publish a clean portfolio or GitHub README with 2–3 before/after case studies and link it in your header."
+    );
+  }
+  if (quantified < 3) {
+    recognitionTips.push(
+      "Turn task descriptions into impact statements (e.g. 'Reduced onboarding drop-off by 28%' or 'Served 50K+ MAU')."
+    );
+  }
+  if (missingKeywords.length > 0) {
+    recognitionTips.push(
+      `Build or document a small project showcasing ${missingKeywords.slice(0, 2).join(" & ")} and share it on LinkedIn.`
+    );
+  }
+  recognitionTips.push(
+    "Share 1 short teardown, case study, or shipped milestone weekly on LinkedIn/X and attach your live LadderX resume link."
+  );
+
+  return {
+    jdCount: jdApps.length,
+    atsScore: ats.overallScore,
+    missingKeywords,
+    sectionAdvice,
+    recognitionTips: recognitionTips.slice(0, 3),
+  };
+}
+
+export interface UserProfileSummary {
+  name: string;
+  headline: string;
+  location: string;
+  primaryResumeName: string;
+  targetRoles: string[];
+  topSkills: string[];
+  totalApps: number;
+  interviews: number;
+  offers: number;
+  bestChannel: string;
+  improvementAreas: {
+    area: "Resume" | "Targeting" | "Outreach" | "Recognition";
+    tip: string;
+  }[];
+}
+
+export function buildUserProfileSummary(
+  resumes: ResumeDocument[],
+  applications: JobApplication[],
+  targetRole = ""
+): UserProfileSummary {
+  const ladder = buildCareerLadderInsight(resumes, applications, targetRole);
+  const primary =
+    resumes.find((r) => r.id === ladder.primaryResumeId) ?? resumes[0] ?? null;
+
+  const rawSkills = (primary?.skills ?? [])
+    .flatMap((s) => s.items.split(/[,|•]/))
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+
+  const channelMap = new Map<string, { total: number; hits: number }>();
+  for (const app of applications) {
+    const cur = channelMap.get(app.source) ?? { total: 0, hits: 0 };
+    cur.total += 1;
+    if (
+      ["Screen", "Portfolio Review", "Final", "Offer"].includes(app.status)
+    ) {
+      cur.hits += 1;
+    }
+    channelMap.set(app.source, cur);
+  }
+  const bestChannelEntry = [...channelMap.entries()].sort(
+    (a, b) => b[1].hits - a[1].hits || b[1].total - a[1].total
+  )[0];
+
+  const interviews = applications.filter((a) =>
+    ["Screen", "Portfolio Review", "Final", "Offer"].includes(a.status)
+  ).length;
+  const offers = applications.filter((a) => a.status === "Offer").length;
+  const outreachCount = applications.filter(
+    (a) => a.outreachNote.trim() || a.contactPerson.trim()
+  ).length;
+
+  const improvementAreas: UserProfileSummary["improvementAreas"] = [
+    {
+      area: "Resume",
+      tip:
+        (ladder.bestAtsScore ?? 0) >= 85
+          ? `Strong ${ladder.bestAtsScore}/100 ATS score—keep tailoring headlines per role.`
+          : `Push your primary resume ATS score (${ladder.bestAtsScore ?? 0}/100) to 85+ with quantified bullets.`,
+    },
+    {
+      area: "Targeting",
+      tip:
+        ladder.topSkillGaps.length > 0
+          ? `Bridge missing JD keywords (${ladder.topSkillGaps.slice(0, 3).join(", ")}) to unlock higher-tier roles.`
+          : "Keep logging JDs via Quick Import so LadderX tracks emerging role requirements.",
+    },
+    {
+      area: "Outreach",
+      tip:
+        outreachCount >= 2
+          ? "Good direct outreach habit—follow up 5 days after applying on Tier 1 roles."
+          : "Use 'Generate & Copy Outreach' inside Applications to message recruiters directly after applying.",
+    },
+    {
+      area: "Recognition",
+      tip:
+        primary?.portfolioUrl || primary?.githubUrl
+          ? "Share your live case studies/projects alongside your LadderX HR link to stand out."
+          : "Add a Portfolio or GitHub URL and 1–2 shipped projects to build instant recruiter trust.",
+    },
+  ];
+
+  const combinedRoles = [
+    ...(targetRole.trim() ? [targetRole.trim()] : []),
+    ...ladder.topRoles,
+  ].slice(0, 3);
+
+  return {
+    name: primary?.fullName?.trim() || "Job Seeker",
+    headline: primary?.headline?.trim() || "Add a resume headline to personalize",
+    location: primary?.location?.trim() || "",
+    primaryResumeName: primary?.name || "No resume yet",
+    targetRoles: combinedRoles,
+    topSkills: rawSkills,
+    totalApps: applications.length,
+    interviews,
+    offers,
+    bestChannel: bestChannelEntry ? bestChannelEntry[0] : "—",
+    improvementAreas,
+  };
+}
