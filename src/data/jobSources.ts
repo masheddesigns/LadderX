@@ -94,7 +94,12 @@ export function inferJobSource(
     }
   }
   const trimmed = rawSource.trim();
-  if (trimmed && trimmed.toLowerCase() !== "other") {
+  if (
+    trimmed &&
+    !trimmed.includes("\n") &&
+    trimmed.length <= 40 &&
+    trimmed.toLowerCase() !== "other"
+  ) {
     return trimmed as ApplicationSource;
   }
   if (rawUrl.trim().startsWith("http")) return "Company Site";
