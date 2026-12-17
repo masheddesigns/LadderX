@@ -17,6 +17,7 @@ import {
   Link2,
   Printer,
   Share2,
+  Sparkles,
   Trash2,
   X,
   XCircle,
@@ -714,14 +715,65 @@ export function ResumesView({
           className="no-print grid grid-cols-1 gap-4 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 lg:grid-cols-12"
         >
           <div className="space-y-3 lg:col-span-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
-                  ATS Score: {atsEval.overallScore}/100 ({atsEval.grade})
-                </h3>
-                <p className="text-[11px] text-zinc-400">
-                  Live audit of structure, metrics, and ATS parsing safety
-                </p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+                  <svg className="h-12 w-12 -rotate-90" viewBox="0 0 44 44">
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r="18"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                      className="text-zinc-800"
+                    />
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r="18"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      strokeDasharray={113.1}
+                      strokeDashoffset={
+                        113.1 - (113.1 * atsEval.overallScore) / 100
+                      }
+                      className={
+                        atsEval.overallScore >= 85
+                          ? "text-emerald-400"
+                          : atsEval.overallScore >= 65
+                            ? "text-amber-400"
+                            : "text-rose-400"
+                      }
+                    />
+                  </svg>
+                  <span className="absolute text-xs font-bold tabular-nums text-zinc-100">
+                    {atsEval.overallScore}
+                  </span>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-zinc-100">
+                      ATS Score
+                    </h3>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        atsEval.overallScore >= 85
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : atsEval.overallScore >= 65
+                            ? "bg-amber-500/15 text-amber-300"
+                            : "bg-rose-500/15 text-rose-300"
+                      }`}
+                    >
+                      {atsEval.grade}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400">
+                    Live audit of structure, metrics &amp; parsing safety
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -921,9 +973,13 @@ export function ResumesView({
                 {marketCoach.sectionAdvice.map((item) => (
                   <div
                     key={item.section}
-                    className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-2.5 text-[11px]"
+                    className={`rounded-lg border p-2.5 text-[11px] ${
+                      item.status === "strong"
+                        ? "border-emerald-500/25 bg-emerald-500/5"
+                        : "border-amber-500/25 bg-amber-500/5"
+                    }`}
                   >
-                    <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
+                    <div className="flex items-center gap-1.5 font-semibold text-zinc-100">
                       {item.status === "strong" ? (
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                       ) : (
@@ -931,20 +987,24 @@ export function ResumesView({
                       )}
                       <span className="truncate">{item.section}</span>
                     </div>
-                    <p className="mt-1 leading-relaxed text-zinc-400">
+                    <p className="mt-1 leading-relaxed text-zinc-300/90">
                       {item.suggestion}
                     </p>
                   </div>
                 ))}
               </div>
 
-              <div className="rounded-lg border border-indigo-500/20 bg-indigo-500/5 p-3">
-                <span className="text-[11px] font-semibold text-indigo-300">
+              <div className="rounded-xl border border-indigo-500/25 bg-gradient-to-r from-indigo-500/10 via-zinc-950/60 to-emerald-500/5 p-3.5">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-300">
+                  <Sparkles className="h-3.5 w-3.5" />
                   How to Gain Recognition &amp; Stand Out
-                </span>
-                <ul className="mt-1.5 space-y-1 text-[11px] text-zinc-300">
+                </div>
+                <ul className="mt-2 space-y-1.5 text-[11px] text-zinc-200">
                   {marketCoach.recognitionTips.map((tip) => (
-                    <li key={tip}>• {tip}</li>
+                    <li key={tip} className="flex items-start gap-2">
+                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-400" />
+                      <span>{tip}</span>
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -1693,14 +1753,22 @@ export function ResumesView({
                       }
                       if (hints.length === 0) {
                         return (
-                          <div className="text-[10px] font-medium text-emerald-400">
-                            ✓ Strong bullets (action verbs + metrics)
+                          <div className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Strong bullets (action verbs + metrics)
                           </div>
                         );
                       }
                       return (
-                        <div className="text-[10px] text-amber-300/90">
-                          Tip: {hints.join(" · ")}
+                        <div className="flex flex-wrap gap-1.5">
+                          {hints.map((h) => (
+                            <span
+                              key={h}
+                              className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300"
+                            >
+                              {h}
+                            </span>
+                          ))}
                         </div>
                       );
                     })()}
