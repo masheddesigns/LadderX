@@ -313,7 +313,7 @@ export async function parseApplicationText(
         l.length <= 85 &&
         !l.startsWith("•") &&
         !l.startsWith("-") &&
-        !/^https?:\/\//i.test(l) &&
+        !/^(?:https?:\/\/|www\.)/i.test(l) &&
         !UI_NOISE_RE.test(l) &&
         !isOcrGarbage(l) &&
         !/·\s*\d+\s*(?:minutes?|hours?|days?|weeks?|months?)\s+ago/i.test(l) &&
