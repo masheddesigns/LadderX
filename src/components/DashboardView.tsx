@@ -5,12 +5,14 @@ import {
   ArrowUpRight,
   Award,
   Briefcase,
+  CalendarDays,
   Check,
   CheckCircle2,
   Circle,
   Clock,
   Compass,
   FileText,
+  Flame,
   Pencil,
   Plus,
   Sparkles,
@@ -256,8 +258,70 @@ export function DashboardView({
     )
   );
 
+  const submittedApps = applications.filter((a) => a.status !== "To Apply");
+  const validDates = applications
+    .map((a) => a.dateApplied)
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  const earliestDate = validDates[0] || today;
+  const daysSearching = Math.max(1, daysBetween(earliestDate) + 1);
+  const appliedToday = submittedApps.filter((a) => a.dateApplied === today).length;
+  const appliedThisWeek = submittedApps.filter(
+    (a) => daysBetween(a.dateApplied) <= 6
+  ).length;
+  const dailyPace = (totalApplied / daysSearching).toFixed(1);
+
   return (
     <div className="space-y-6">
+      {/* Daily Job Search Digest */}
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22 }}
+        className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
+            <CalendarDays className="h-4 w-4" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-zinc-100">
+                Job Search Digest · Day {daysSearching}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                  appliedToday > 0
+                    ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+                    : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                }`}
+              >
+                <Flame className="h-3 w-3" />
+                {appliedToday > 0
+                  ? `${appliedToday} applied today`
+                  : "0 applied today"}
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-zinc-400">
+              Searching since {earliestDate} · {appliedThisWeek} in the last 7
+              days · {dailyPace}/day avg pace
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1.5 font-medium tabular-nums text-zinc-300">
+            Today: <strong className="text-white">{appliedToday}</strong>
+          </span>
+          <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1.5 font-medium tabular-nums text-zinc-300">
+            7d: <strong className="text-white">{appliedThisWeek}</strong>
+          </span>
+          <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1.5 font-medium tabular-nums text-zinc-300">
+            Pace: <strong className="text-indigo-300">{dailyPace}/day</strong>
+          </span>
+        </div>
+      </motion.section>
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <motion.div
