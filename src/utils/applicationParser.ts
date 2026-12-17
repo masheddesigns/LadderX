@@ -225,11 +225,29 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|what you'll do\b|must-have\b|good to have\b|apply\b|save\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|what you'll do\b|must-have\b|good to have\b|apply\b|save\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b)/i;
+
+  const isOcrGarbage = (line: string) => {
+    const letters = (line.match(/[a-zA-Z]/g) ?? []).length;
+    const symbols = (line.match(/[^a-zA-Z0-9\s.,/&()-]/g) ?? []).length;
+    if (letters < 3) return true;
+    if (symbols > letters * 0.4) return true;
+    if (/\b(under \d+ applicants|past \d+ hours|in my network|easy apply)\b/i.test(line)) {
+      return true;
+    }
+    return false;
+  };
+
+  const stripOcrPrefix = (line: string) =>
+    line
+      .replace(/^[^a-zA-Z0-9]{1,4}\s+/, "")
+      .replace(/^[A-Z]{2,4}\s+(?=[A-Z][a-z]{2,})/, "")
+      .replace(/\s+[-\s]{2,}$/, "")
+      .trim();
 
   const cleanLines = text
     .split("\n")
-    .map((l) => l.trim())
+    .map((l) => stripOcrPrefix(l.trim()))
     .filter(
       (l) =>
         l.length >= 2 &&
@@ -238,6 +256,7 @@ export async function parseApplicationText(
         !l.startsWith("-") &&
         !/^https?:\/\//i.test(l) &&
         !UI_NOISE_RE.test(l) &&
+        !isOcrGarbage(l) &&
         !/·\s*\d+\s*(?:minutes?|hours?|days?|weeks?|months?)\s+ago/i.test(l) &&
         !/\bover \d+ applicants\b/i.test(l) &&
         !/^(location|salary|compensation|pay|experience|posted|job type|employment type|department|team)\s*[:\-]/i.test(
@@ -296,8 +315,34 @@ export async function parseApplicationText(
     }
   }
 
+  const ROLE_TITLE_RE =
+    /\b(designer|engineer|developer|manager|lead|architect|analyst|director|specialist|consultant|intern|head|vp|coordinator|executive|ui\/ux|ux|product|software|frontend|backend|full[- ]?stack|data|devops)\b/i;
+
   if (!company || !position) {
-    // If company was already found (e.g. "Company logo for, Edstem Technologies."), pick first non-company clean line as position
+    // Prefer a line that actually looks like a job title, then pair it with its neighbor as company
+    const roleIdx = cleanLines.findIndex(
+      (l) =>
+        ROLE_TITLE_RE.test(l) &&
+        l.toLowerCase() !== company.toLowerCase() &&
+        !/\b(remote|hybrid|on-site|bengaluru|trivandrum|india|kerala)\b/i.test(l)
+    );
+    if (roleIdx >= 0) {
+      if (!position) position = cleanLines[roleIdx];
+      if (!company) {
+        const prev = cleanLines[roleIdx - 1];
+        const next = cleanLines[roleIdx + 1];
+        const candidate =
+          prev && !ROLE_TITLE_RE.test(prev)
+            ? prev
+            : next && !ROLE_TITLE_RE.test(next)
+              ? next
+              : "";
+        if (candidate) {
+          company = candidate.split(/[·|,]/)[0].trim();
+        }
+      }
+    }
+
     if (company && !position) {
       const roleCandidate = cleanLines.find(
         (l) => l.toLowerCase() !== company.toLowerCase()
