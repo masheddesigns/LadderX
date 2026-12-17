@@ -507,8 +507,12 @@ export async function parseMultipleApplications(
   const single = await parseApplicationText(text);
   const defaultSource = single.source ?? "Other";
 
-  // If this looks like a single detailed JD ("About the job" / "What you'll do"), keep as single
-  if (/\b(about the job|what you'll do|must-have|responsibilities)\b/i.test(text)) {
+  // If this looks like a single detailed JD or a single hiring poster, keep as single
+  if (
+    /\b(about the job|what you'll do|must-have|responsibilities|we(?:'re| are)\s+(?:hir\s*\n?\s*ing|hiring)|apply\s+now)\b/i.test(
+      text
+    )
+  ) {
     return [single];
   }
 
