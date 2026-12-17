@@ -14,6 +14,7 @@ export interface ParsedApplicationFields {
   applicationUrl?: string;
   contactPerson?: string;
   contactEmail?: string;
+  salary?: string;
   followUpDate?: string;
   jdNotes?: string;
 }
@@ -510,6 +511,11 @@ export async function parseApplicationText(
 
   const dateApplied = extractRelativeDateIso(text);
 
+  const salaryMatch = text.match(
+    /(?:[$£€₹]\s?\d[\d,]*(?:\.\d+)?\s*[kKmM]?(?:\s*[-–to]+\s*[$£€₹]?\s?\d[\d,]*(?:\.\d+)?\s*[kKmM]?)?(?:\s*(?:LPA|PA|per\s+year|\/yr|\/year|\/month|per\s+month))?|\b\d+(?:\.\d+)?\s*[-–to]+\s*\d+(?:\.\d+)?\s*LPA\b|\bAED\s*\d[\d,]*(?:\s*[-–to]+\s*\d[\d,]*)?)/i
+  );
+  const salary = salaryMatch ? salaryMatch[0].trim() : undefined;
+
   return {
     company: aiResult?.company || company || urlHints.company || undefined,
     position: aiResult?.position || position || urlHints.position || undefined,
@@ -520,6 +526,7 @@ export async function parseApplicationText(
     applicationUrl: aiResult?.applicationUrl || applicationUrl || undefined,
     contactPerson: aiResult?.contactPerson || contactPerson || undefined,
     contactEmail: aiResult?.contactEmail || contactEmail || undefined,
+    salary,
     jdNotes: text
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
       .replace(/([a-z])([A-Z])/g, "$1 $2"),

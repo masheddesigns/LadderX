@@ -185,6 +185,10 @@ export function ApplicationModal({
         next.contactEmail = parsed.contactEmail;
         filled.push("Email");
       }
+      if (parsed.salary) {
+        next.salary = parsed.salary;
+        filled.push("Salary");
+      }
       if (parsed.jdNotes) {
         next.jdNotes = parsed.jdNotes;
         filled.push("JD Notes");
