@@ -533,7 +533,7 @@ export async function parseMultipleApplications(
 
   // If this looks like a single detailed JD, single hiring poster, or has a direct contact email/CTA, keep as single
   if (
-    /\b(about the job|about us\s*:|job title\s*:|job summary\s*:|key responsibilities\s*:|required skillset\s*:|what you'll do|must-have|responsibilities|qualifications|we(?:'re| are)\s+(?:hir\s*\n?\s*ing|hiring)|apply\s+now|send\s+(?:your\s+)?(?:cv|resume)|walk[- ]?in)\b/i.test(
+    /\b(?:about the job|about us\s*:|job title\s*:|job summary\s*:|key responsibilities\s*:|required skillset\s*:|what you'll do|must-have|responsibilities|qualifications|we(?:'re| are)\s+(?:hir\s*\n?\s*ing|hiring)|apply\s+now|send\s+(?:your\s+)?(?:cv|resume)|walk[- ]?in)/i.test(
       text
     ) ||
     Boolean(single.contactEmail) ||
