@@ -151,7 +151,16 @@ export async function parseApplicationText(
   );
   const contactEmail = emailMatch ? emailMatch[0] : "";
 
-  const source = inferJobSource(text, applicationUrl);
+  let source = inferJobSource(text, applicationUrl);
+  if (
+    source === "Other" &&
+    (/promoted by hirer|easy apply|show match details|retry premium|company logo for/i.test(
+      text
+    ) ||
+      /\b\d+\s+applicants\b/i.test(text))
+  ) {
+    source = "LinkedIn";
+  }
 
   const lower = text.toLowerCase();
   let status: ApplicationStatus | undefined;
@@ -188,6 +197,11 @@ export async function parseApplicationText(
   let position = "";
   let contactPerson = "";
 
+  const logoCompany = text.match(/^company logo for,?\s*(.+?)\.?$/im);
+  if (logoCompany) {
+    company = logoCompany[1].trim();
+  }
+
   const companyLine = text.match(
     /^(?:company|organization|employer)\s*[:\-]\s*(.+)$/im
   );
@@ -198,13 +212,43 @@ export async function parseApplicationText(
   );
   if (roleLine) position = roleLine[1].trim();
 
+  if (!position) {
+    const hiringLine = text.match(
+      /^(?:we(?:'re| are)\s+hiring|hiring(?:\s+for)?)\s*[:\-]\s*(.+)$/im
+    );
+    if (hiringLine) position = hiringLine[1].trim();
+  }
+
   const contactLine = text.match(
     /(?:posted by|hiring manager|recruiter|contact(?:\s+person)?)\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/
   );
   if (contactLine) contactPerson = contactLine[1].trim();
 
+  const UI_NOISE_RE =
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|what you'll do\b|must-have\b|good to have\b|apply\b|save\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b)/i;
+
+  const cleanLines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(
+      (l) =>
+        l.length >= 2 &&
+        l.length <= 85 &&
+        !l.startsWith("•") &&
+        !l.startsWith("-") &&
+        !/^https?:\/\//i.test(l) &&
+        !UI_NOISE_RE.test(l) &&
+        !/·\s*\d+\s*(?:minutes?|hours?|days?|weeks?|months?)\s+ago/i.test(l) &&
+        !/\bover \d+ applicants\b/i.test(l) &&
+        !/^(location|salary|compensation|pay|experience|posted|job type|employment type|department|team)\s*[:\-]/i.test(
+          l
+        )
+    );
+
+  const cleanedText = cleanLines.join("\n");
+
   if (!company || !position) {
-    const pipeHeader = text.match(
+    const pipeHeader = cleanedText.match(
       /^([A-Z][^\n·|]{2,60})\s*[·|]\s*([A-Z][^\n·|]{1,50})(?:\s*[·|]\s*[^\n]+)?$/m
     );
     if (pipeHeader) {
@@ -233,7 +277,7 @@ export async function parseApplicationText(
   }
 
   if (!company || !position) {
-    const atMatch = text.match(
+    const atMatch = cleanedText.match(
       /^([A-Z][^\n|]{2,65}?)\s+(?:at|@)\s+([A-Z][^\n|]{1,50})$/m
     );
     if (atMatch) {
@@ -243,7 +287,7 @@ export async function parseApplicationText(
   }
 
   if (!company || !position) {
-    const dashHeader = text.match(
+    const dashHeader = cleanedText.match(
       /^([A-Z][^\n—–]{1,45}?)\s+[—–-]\s+([A-Z][^\n—–]{2,65})$/m
     );
     if (dashHeader) {
@@ -253,21 +297,17 @@ export async function parseApplicationText(
   }
 
   if (!company || !position) {
-    const lines = text
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(
-        (l) =>
-          l.length >= 2 &&
-          l.length <= 80 &&
-          !/^https?:\/\//i.test(l) &&
-          !/^(location|salary|compensation|pay|experience|posted|job type|employment type|department|team|apply|save|share|easy apply|full-time|part-time|remote|hybrid|on-site|\d+\s+applicants)\b/i.test(
-            l
-          )
+    // If company was already found (e.g. "Company logo for, Edstem Technologies."), pick first non-company clean line as position
+    if (company && !position) {
+      const roleCandidate = cleanLines.find(
+        (l) => l.toLowerCase() !== company.toLowerCase()
       );
-    if (!position && lines[0]) position = lines[0];
-    if (!company && lines[1] && lines[1] !== position) {
-      company = lines[1].split(/[·|,]/)[0].trim();
+      if (roleCandidate) position = roleCandidate;
+    } else if (!company && !position && cleanLines.length >= 2) {
+      position = cleanLines[0];
+      company = cleanLines[1].split(/[·|,]/)[0].trim();
+    } else if (!position && cleanLines[0]) {
+      position = cleanLines[0];
     }
   }
 
