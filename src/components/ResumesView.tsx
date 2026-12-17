@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   FilePlus2,
+  FileSignature,
   FileUp,
   Gauge,
   Link2,
@@ -42,6 +43,7 @@ import { buildResumeMarketCoach } from "../utils/careerLadder";
 import { extractTextFromFile, parseResumeText } from "../utils/resumeParser";
 import { ResumePreview } from "./ResumePreview";
 import { ShareResumeModal } from "./ShareResumeModal";
+import { CoverLetterModal } from "./CoverLetterModal";
 
 interface ResumesViewProps {
   resumes: ResumeDocument[];
@@ -232,6 +234,7 @@ export function ResumesView({
   const [copiedCover, setCopiedCover] = useState(false);
   const [linkTriggerKey, setLinkTriggerKey] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [coverLetterStudioOpen, setCoverLetterStudioOpen] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const savedTimerRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -675,6 +678,15 @@ export function ResumesView({
               ATS {atsEval.overallScore}/100
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setCoverLetterStudioOpen(true)}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25 sm:min-h-0"
+            title="Open Cover Letter Studio"
+          >
+            <FileSignature className="h-3.5 w-3.5" />
+            Cover Letter
+          </button>
           <button
             type="button"
             onClick={() => setShareOpen(true)}
@@ -2418,6 +2430,17 @@ export function ResumesView({
             resume={active}
             onDownloadPdf={handleDownloadPdf}
             onClose={() => setShareOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {coverLetterStudioOpen && (
+          <CoverLetterModal
+            resumes={resumes}
+            initialResumeId={active.id}
+            initialJd={targetJd}
+            onClose={() => setCoverLetterStudioOpen(false)}
           />
         )}
       </AnimatePresence>

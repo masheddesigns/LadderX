@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   Bookmark,
@@ -8,6 +8,7 @@ import {
   ChevronUp,
   ClipboardPaste,
   Copy,
+  FileSignature,
   ImageUp,
   Loader2,
   Sparkles,
@@ -35,6 +36,7 @@ import {
 } from "../utils/applicationParser";
 import { analyzeJobDescription, type JdAnalysis } from "../utils/jdScorer";
 import { generateOutreachNote } from "../utils/outreach";
+import { CoverLetterModal } from "./CoverLetterModal";
 
 interface ApplicationModalProps {
   initial?: JobApplication | null;
@@ -88,6 +90,7 @@ export function ApplicationModal({
     }[]
   >([]);
   const [copiedBookmarklet, setCopiedBookmarklet] = useState(false);
+  const [coverStudioOpen, setCoverStudioOpen] = useState(false);
   const screenshotInputRef = useRef<HTMLInputElement>(null);
   const bookmarkletRef = useRef<HTMLAnchorElement>(null);
 
@@ -962,6 +965,17 @@ export function ApplicationModal({
                     </>
                   )}
                 </button>
+                {resumes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCoverStudioOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/25"
+                    title="Open Cover Letter Studio pre-filled for this role"
+                  >
+                    <FileSignature className="h-3 w-3" />
+                    Cover Letter
+                  </button>
+                )}
               </div>
             </div>
             <textarea
@@ -1074,6 +1088,20 @@ export function ApplicationModal({
           </div>
         </form>
       </motion.div>
+
+      <AnimatePresence>
+        {coverStudioOpen && (
+          <CoverLetterModal
+            resumes={resumes}
+            initialResumeId={form.resumeId}
+            initialCompany={form.company}
+            initialRole={form.position}
+            initialManager={form.contactPerson}
+            initialJd={form.jdNotes}
+            onClose={() => setCoverStudioOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
