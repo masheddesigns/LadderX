@@ -27,25 +27,28 @@ function titleCaseSlug(slug: string): string {
 
 export function extractRelativeDateIso(text: string): string | undefined {
   const lower = text.toLowerCase();
-  const daysAgo = lower.match(/\b(\d+)\s*(?:d|day|days)\s+ago\b/);
+  // Ignore job-posting age like "Posted: 3 weeks ago" unless it's an application/sent date
+  const cleaned = lower.replace(/\bposted\s*[:\-]?\s*\d+\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks|mo|mos|month|months)\s+ago\b/gi, "");
+
+  const daysAgo = cleaned.match(/\b(\d+)\s*(?:d|day|days)\s+ago\b/);
   if (daysAgo) {
     const n = Math.min(365, Number(daysAgo[1]) || 0);
     return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
   }
-  const weeksAgo = lower.match(/\b(\d+)\s*(?:w|wk|wks|week|weeks)\s+ago\b/);
+  const weeksAgo = cleaned.match(/\b(\d+)\s*(?:w|wk|wks|week|weeks)\s+ago\b/);
   if (weeksAgo) {
     const n = Math.min(52, Number(weeksAgo[1]) || 0) * 7;
     return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
   }
-  const monthsAgo = lower.match(/\b(\d+)\s*(?:mo|mos|month|months)\s+ago\b/);
+  const monthsAgo = cleaned.match(/\b(\d+)\s*(?:mo|mos|month|months)\s+ago\b/);
   if (monthsAgo) {
     const n = Math.min(24, Number(monthsAgo[1]) || 0) * 30;
     return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
   }
-  if (/\byesterday\b/.test(lower)) {
+  if (/\byesterday\b/.test(cleaned)) {
     return new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   }
-  if (/\b(?:today|just now|\d+\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\s+ago)\b/.test(lower)) {
+  if (/\b(?:applied\s+today|sent\s+today|just\s+now)\b/.test(cleaned)) {
     return new Date().toISOString().slice(0, 10);
   }
   const isoMatch = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
@@ -301,11 +304,16 @@ export async function parseApplicationText(
   const stripOcrPrefix = (line: string) =>
     line
       .replace(/^[^a-zA-Z0-9]{1,4}\s+/, "")
-      .replace(/^[A-Z]{2,4}\s+(?=[A-Z][a-z]{2,})/, "")
       .replace(/\s+[-\s]{2,}$/, "")
       .trim();
 
-  const cleanLines = text
+  // Unwrap markdown links like [IMS Learning Resources](https://...) and strip rating suffixes like "3.6 155 Reviews"
+  const unwrappedText = text
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1 ")
+    .replace(/\b\d\.\d\s*\d*\s*reviews?\b/gi, "")
+    .replace(/\b\d{4,}\s*reviews?\b/gi, "");
+
+  const cleanLines = unwrappedText
     .split("\n")
     .map((l) =>
       stripOcrPrefix(
@@ -525,7 +533,7 @@ export async function parseMultipleApplications(
 
   // If this looks like a single detailed JD, single hiring poster, or has a direct contact email/CTA, keep as single
   if (
-    /\b(about the job|what you'll do|must-have|responsibilities|qualifications|we(?:'re| are)\s+(?:hir\s*\n?\s*ing|hiring)|apply\s+now|send\s+(?:your\s+)?(?:cv|resume)|walk[- ]?in)\b/i.test(
+    /\b(about the job|about us\s*:|job title\s*:|job summary\s*:|key responsibilities\s*:|required skillset\s*:|what you'll do|must-have|responsibilities|qualifications|we(?:'re| are)\s+(?:hir\s*\n?\s*ing|hiring)|apply\s+now|send\s+(?:your\s+)?(?:cv|resume)|walk[- ]?in)\b/i.test(
       text
     ) ||
     Boolean(single.contactEmail) ||
