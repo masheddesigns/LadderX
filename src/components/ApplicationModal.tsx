@@ -29,8 +29,8 @@ import {
 import {
   extractTextFromScreenshot,
   findDuplicateApplication,
-  parseApplicationText,
   parseApplicationUrl,
+  parseMultipleApplications,
   type ParsedApplicationFields,
 } from "../utils/applicationParser";
 import { analyzeJobDescription, type JdAnalysis } from "../utils/jdScorer";
@@ -43,6 +43,7 @@ interface ApplicationModalProps {
   isNew?: boolean;
   onClose: () => void;
   onSave: (app: JobApplication) => void;
+  onSaveMany?: (apps: JobApplication[]) => void;
   onDelete?: (id: string) => void;
   onSelectExisting?: (app: JobApplication) => void;
   onMergeExisting?: (existing: JobApplication, draft: JobApplication) => void;
@@ -61,6 +62,7 @@ export function ApplicationModal({
   isNew = false,
   onClose,
   onSave,
+  onSaveMany,
   onDelete,
   onSelectExisting,
   onMergeExisting,
@@ -75,7 +77,16 @@ export function ApplicationModal({
   const [quickText, setQuickText] = useState("");
   const [extracting, setExtracting] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<number | null>(null);
+  const [ocrLabel, setOcrLabel] = useState("");
   const [importNotice, setImportNotice] = useState("");
+  const [batchItems, setBatchItems] = useState<
+    {
+      key: string;
+      selected: boolean;
+      isDuplicate: boolean;
+      fields: ParsedApplicationFields;
+    }[]
+  >([]);
   const [copiedBookmarklet, setCopiedBookmarklet] = useState(false);
   const screenshotInputRef = useRef<HTMLInputElement>(null);
   const bookmarkletRef = useRef<HTMLAnchorElement>(null);
@@ -192,42 +203,119 @@ export function ApplicationModal({
     );
   };
 
+  const presentExtractedItems = (items: ParsedApplicationFields[]) => {
+    if (items.length <= 1) {
+      setBatchItems([]);
+      if (items[0]) applyParsedFields(items[0]);
+      return;
+    }
+    const mapped = items.map((fields, idx) => {
+      const dup = findDuplicateApplication(
+        {
+          id: `batch-${idx}`,
+          company: fields.company ?? "",
+          position: fields.position ?? "",
+          applicationUrl: fields.applicationUrl ?? "",
+        },
+        existingApplications
+      );
+      return {
+        key: `${Date.now()}-${idx}`,
+        selected: !dup,
+        isDuplicate: Boolean(dup),
+        fields,
+      };
+    });
+    setBatchItems(mapped);
+    setImportNotice(
+      `Found ${mapped.length} jobs — select which ones to add below.`
+    );
+  };
+
   const handleExtractFromText = async (textOverride?: string) => {
     const target = (textOverride ?? quickText).trim();
     if (!target) return;
     setExtracting(true);
     setImportNotice("");
     try {
-      const parsed = await parseApplicationText(target);
-      applyParsedFields(parsed);
+      const items = await parseMultipleApplications(target);
+      presentExtractedItems(items);
     } finally {
       setExtracting(false);
     }
   };
 
-  const handleScanScreenshot = async (file: File | Blob) => {
+  const handleScanScreenshots = async (files: (File | Blob)[]) => {
+    if (files.length === 0) return;
     setExtracting(true);
     setOcrProgress(0);
     setImportNotice("");
     try {
-      const text = await extractTextFromScreenshot(file, (pct) =>
-        setOcrProgress(pct)
-      );
-      if (!text.trim()) {
-        setImportNotice("No readable text found in this screenshot.");
+      const allTextParts: string[] = [];
+      for (let idx = 0; idx < files.length; idx += 1) {
+        setOcrLabel(
+          files.length > 1 ? `${idx + 1}/${files.length} ` : ""
+        );
+        const text = await extractTextFromScreenshot(files[idx], (pct) =>
+          setOcrProgress(pct)
+        );
+        if (text.trim()) allTextParts.push(text.trim());
+      }
+      const combined = allTextParts.join("\n\n");
+      if (!combined) {
+        setImportNotice("No readable text found in screenshot(s).");
         return;
       }
-      setQuickText(text);
-      const parsed = await parseApplicationText(text);
-      applyParsedFields(parsed);
+      setQuickText(combined);
+      const items = await parseMultipleApplications(combined);
+      presentExtractedItems(items);
     } catch {
       setImportNotice(
-        "Could not scan screenshot. Try a clearer image or paste text directly."
+        "Could not scan screenshot(s). Try clearer images or paste text directly."
       );
     } finally {
       setExtracting(false);
       setOcrProgress(null);
+      setOcrLabel("");
     }
+  };
+
+  const handleAddBatchSelected = () => {
+    if (!onSaveMany) return;
+    const chosen = batchItems.filter(
+      (b) => b.selected && (b.fields.company?.trim() || b.fields.position?.trim())
+    );
+    if (chosen.length === 0) return;
+    const built: JobApplication[] = chosen.map((item, idx) => {
+      const jdRes = item.fields.jdNotes
+        ? analyzeJobDescription(item.fields.jdNotes, resumes)
+        : null;
+      const matchedResume = jdRes
+        ? resumes.find((r) => r.id === jdRes.recommendedResumeId)
+        : defaultResume;
+      return {
+        id: `app-${Date.now()}-${idx}`,
+        company: item.fields.company?.trim() || "Imported Role",
+        position: item.fields.position?.trim() || "Role",
+        status: item.fields.status ?? form.status,
+        tier: jdRes?.recommendedTier ?? form.tier,
+        resumeId: matchedResume?.id ?? form.resumeId,
+        resumeName: matchedResume?.name ?? form.resumeName,
+        portfolioLink: matchedResume?.portfolioUrl ?? form.portfolioLink,
+        source: item.fields.source ?? form.source,
+        applicationUrl: item.fields.applicationUrl ?? "",
+        dateApplied: today,
+        followUpDate: item.fields.followUpDate ?? addDays(today, 5),
+        contactPerson: item.fields.contactPerson ?? "",
+        contactEmail: item.fields.contactEmail ?? "",
+        salary: form.salary ?? "",
+        jdNotes: item.fields.jdNotes ?? "",
+        outreachNote: "",
+        fitScore: jdRes?.fitScore,
+      };
+    });
+    onSaveMany(built);
+    onClose();
   };
 
   const handleScoreJd = () => {
@@ -316,7 +404,7 @@ export function ApplicationModal({
                 if (blob) {
                   e.preventDefault();
                   setQuickImportOpen(true);
-                  void handleScanScreenshot(blob);
+                  void handleScanScreenshots([blob]);
                 }
               }
             }}
@@ -346,9 +434,10 @@ export function ApplicationModal({
                     ref={screenshotInputRef}
                     type="file"
                     accept="image/*"
+                    multiple
                     onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleScanScreenshot(f);
+                      const files = Array.from(e.target.files ?? []);
+                      if (files.length > 0) void handleScanScreenshots(files);
                       e.target.value = "";
                     }}
                     className="hidden"
@@ -383,12 +472,13 @@ export function ApplicationModal({
                       {ocrProgress !== null ? (
                         <>
                           <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
-                          Scanning {ocrProgress}%
+                          Scanning {ocrLabel}
+                          {ocrProgress}%
                         </>
                       ) : (
                         <>
                           <ImageUp className="h-3.5 w-3.5 text-indigo-400" />
-                          Scan Screenshot
+                          Scan Screenshot(s)
                         </>
                       )}
                     </button>
@@ -398,6 +488,94 @@ export function ApplicationModal({
                       </span>
                     )}
                   </div>
+
+                  {batchItems.length > 1 && (
+                    <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-zinc-950/80 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-emerald-300">
+                          Batch Import ({batchItems.filter((b) => b.selected).length}/
+                          {batchItems.length} selected)
+                        </span>
+                        {onSaveMany && (
+                          <button
+                            type="button"
+                            onClick={handleAddBatchSelected}
+                            disabled={
+                              batchItems.filter((b) => b.selected).length === 0
+                            }
+                            className="rounded-md bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
+                          >
+                            Add {batchItems.filter((b) => b.selected).length}{" "}
+                            Selected
+                          </button>
+                        )}
+                      </div>
+                      <div className="max-h-52 space-y-1.5 overflow-y-auto pr-1">
+                        {batchItems.map((item, idx) => (
+                          <div
+                            key={item.key}
+                            className="flex items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900/70 px-2.5 py-1.5 text-xs"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={item.selected}
+                              onChange={(e) => {
+                                setBatchItems((prev) =>
+                                  prev.map((b, j) =>
+                                    j === idx
+                                      ? { ...b, selected: e.target.checked }
+                                      : b
+                                  )
+                                );
+                              }}
+                              className="h-3.5 w-3.5 shrink-0 accent-indigo-500"
+                            />
+                            <input
+                              value={item.fields.company ?? ""}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setBatchItems((prev) =>
+                                  prev.map((b, j) =>
+                                    j === idx
+                                      ? {
+                                          ...b,
+                                          fields: { ...b.fields, company: val },
+                                        }
+                                      : b
+                                  )
+                                );
+                              }}
+                              placeholder="Company"
+                              className="min-w-0 flex-1 rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-100"
+                            />
+                            <input
+                              value={item.fields.position ?? ""}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setBatchItems((prev) =>
+                                  prev.map((b, j) =>
+                                    j === idx
+                                      ? {
+                                          ...b,
+                                          fields: { ...b.fields, position: val },
+                                        }
+                                      : b
+                                  )
+                                );
+                              }}
+                              placeholder="Position"
+                              className="min-w-0 flex-1 rounded border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-100"
+                            />
+                            {item.isDuplicate && (
+                              <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300">
+                                Dup
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* 1-Click Browser Bookmarklet */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-indigo-500/20 pt-2.5 text-[11px] text-zinc-400">

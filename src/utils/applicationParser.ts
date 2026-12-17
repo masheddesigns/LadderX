@@ -381,6 +381,97 @@ export async function parseApplicationText(
   };
 }
 
+const LOCATION_MODE_RE =
+  /\((?:on-site|hybrid|remote)\)|\b(?:bengaluru|bangalore|trivandrum|thiruvananthapuram|chennai|mumbai|delhi|hyderabad|pune|kochi|dubai|london|new york|san francisco|india)\b/i;
+
+export async function parseMultipleApplications(
+  rawText: string
+): Promise<ParsedApplicationFields[]> {
+  const text = rawText.replace(/\r/g, "").trim();
+  if (!text) return [];
+
+  const single = await parseApplicationText(text);
+  const defaultSource = single.source ?? "Other";
+
+  // If this looks like a single detailed JD ("About the job" / "What you'll do"), keep as single
+  if (/\b(about the job|what you'll do|must-have|responsibilities)\b/i.test(text)) {
+    return [single];
+  }
+
+  const ROLE_TITLE_RE =
+    /\b(designer|engineer|developer|manager|lead|architect|analyst|director|specialist|consultant|intern|head|vp|coordinator|executive|expert|ui\/ux|ux|product|software|frontend|backend|full[- ]?stack|data|devops)\b/i;
+
+  const UI_NOISE_RE =
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|apply\b|save\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b)/i;
+
+  const lines = text
+    .split("\n")
+    .map((l) =>
+      l
+        .trim()
+        .replace(/^[^a-zA-Z0-9]{1,4}\s+/, "")
+        .replace(/^[A-Z]{2,4}\s+(?=[A-Z][a-z]{2,})/, "")
+        .replace(/\s+[-\s]{2,}$/, "")
+        .trim()
+    )
+    .filter(
+      (l) =>
+        l.length >= 2 &&
+        l.length <= 85 &&
+        !l.startsWith("•") &&
+        !/^https?:\/\//i.test(l) &&
+        !UI_NOISE_RE.test(l) &&
+        !/·\s*\d+\s*(?:minutes?|hours?|days?|weeks?|months?)\s+ago/i.test(l) &&
+        !/\b(under \d+ applicants|past \d+ hours|in my network|easy apply|be an early applicant)\b/i.test(
+          l
+        )
+    );
+
+  const items: ParsedApplicationFields[] = [];
+  const seen = new Set<string>();
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!ROLE_TITLE_RE.test(line) || LOCATION_MODE_RE.test(line)) continue;
+    // Skip comma-separated preference lists (e.g. "Product Designer, Senior UI/UX Designer, UX Designer...")
+    if ((line.match(/,/g) ?? []).length >= 2) continue;
+
+    const next = lines[i + 1];
+    const prev = lines[i - 1];
+    let company = "";
+    if (
+      next &&
+      !ROLE_TITLE_RE.test(next) &&
+      !LOCATION_MODE_RE.test(next) &&
+      next.length <= 45
+    ) {
+      company = next.split(/[·|,]/)[0].trim();
+    } else if (
+      prev &&
+      !ROLE_TITLE_RE.test(prev) &&
+      !LOCATION_MODE_RE.test(prev) &&
+      prev.length <= 45
+    ) {
+      company = prev.split(/[·|,]/)[0].trim();
+    }
+
+    if (!company) continue;
+    const key = `${company.toLowerCase()}::${line.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    items.push({
+      company,
+      position: line,
+      source: defaultSource,
+      status: single.status ?? "To Apply",
+      jdNotes: `${line} at ${company}`,
+    });
+  }
+
+  return items.length >= 2 ? items : [single];
+}
+
 /**
  * Normalizes dark-mode screenshots (inverts to dark text on white + boosts contrast)
  * and upscales small mobile screenshots so Tesseract OCR reads them accurately.

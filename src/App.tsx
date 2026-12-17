@@ -1128,6 +1128,15 @@ export default function App() {
               setEditing(null);
             }}
             onSave={handleSave}
+            onSaveMany={(apps) => {
+              const today = new Date().toISOString().slice(0, 10);
+              const prepared = apps.map((a) => ({
+                ...a,
+                statusHistory: [{ status: a.status, date: today }],
+              }));
+              setApplications((prev) => [...prepared, ...prev]);
+              notifyStatusUpdate(`${prepared.length} apps`, "Added");
+            }}
             onDelete={handleDelete}
           />
         )}
