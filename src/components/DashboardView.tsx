@@ -73,6 +73,24 @@ export function DashboardView({
   const [editingTarget, setEditingTarget] = useState(false);
   const [targetDraft, setTargetDraft] = useState(targetRole);
   const [addedSkillMsg, setAddedSkillMsg] = useState("");
+  const [customStartDate, setCustomStartDate] = useState<string>(() => {
+    try {
+      return localStorage.getItem("ladderx_search_start") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [editingStart, setEditingStart] = useState(false);
+  const [dailyGoal, setDailyGoal] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem("ladderx_daily_goal"));
+      return Number.isFinite(saved) && saved > 0 ? saved : 3;
+    } catch {
+      return 3;
+    }
+  });
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [goalDraft, setGoalDraft] = useState(String(dailyGoal));
 
   const career = buildCareerLadderInsight(resumes, applications, targetRole);
   const [selectedStage, setSelectedStage] = useState<number | null>(null);
@@ -263,13 +281,38 @@ export function DashboardView({
     .map((a) => a.dateApplied)
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
     .sort();
-  const earliestDate = validDates[0] || today;
+  const earliestDate = customStartDate || validDates[0] || today;
   const daysSearching = Math.max(1, daysBetween(earliestDate) + 1);
   const appliedToday = submittedApps.filter((a) => a.dateApplied === today).length;
   const appliedThisWeek = submittedApps.filter(
     (a) => daysBetween(a.dateApplied) <= 6
   ).length;
   const dailyPace = (totalApplied / daysSearching).toFixed(1);
+
+  const submittedDateSet = new Set(
+    submittedApps
+      .map((a) => a.dateApplied)
+      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+  );
+  let streak = 0;
+  const startOffset = submittedDateSet.has(today) ? 0 : 1;
+  for (let offset = startOffset; offset < 365; offset += 1) {
+    const iso = new Date(Date.now() - offset * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    if (submittedDateSet.has(iso)) streak += 1;
+    else break;
+  }
+
+  const goalPct = Math.min(100, Math.round((appliedToday / dailyGoal) * 100));
+  const moraleNote =
+    interviews.length >= 2
+      ? `${interviews.length} interviews active — prioritize prep & follow-ups today`
+      : followUpsDue.length > 0
+        ? `${followUpsDue.length} follow-up${followUpsDue.length > 1 ? "s" : ""} due — send quick check-ins first`
+        : appliedToday >= dailyGoal
+          ? "Daily goal hit! Great consistency today"
+          : `${Math.max(0, dailyGoal - appliedToday)} more today to hit your ${dailyGoal}/day target`;
 
   return (
     <div className="space-y-6">
@@ -280,8 +323,8 @@ export function DashboardView({
         transition={{ duration: 0.22 }}
         className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 sm:flex-row sm:items-center sm:justify-between"
       >
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
             <CalendarDays className="h-4 w-4" />
           </div>
           <div>
@@ -289,36 +332,122 @@ export function DashboardView({
               <span className="text-xs font-semibold text-zinc-100">
                 Job Search Digest · Day {daysSearching}
               </span>
+              {streak > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[10px] font-medium text-orange-300">
+                  <Flame className="h-3 w-3" />
+                  {streak}d streak
+                </span>
+              )}
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                  appliedToday > 0
+                  appliedToday >= dailyGoal
                     ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
-                    : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                    : "border-zinc-700 bg-zinc-800 text-zinc-300"
                 }`}
               >
-                <Flame className="h-3 w-3" />
-                {appliedToday > 0
-                  ? `${appliedToday} applied today`
-                  : "0 applied today"}
+                {appliedToday}/{dailyGoal} today
               </span>
             </div>
-            <p className="mt-0.5 text-[11px] text-zinc-400">
-              Searching since {earliestDate} · {appliedThisWeek} in the last 7
-              days · {dailyPace}/day avg pace
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-zinc-400">
+              {editingStart ? (
+                <input
+                  type="date"
+                  value={earliestDate}
+                  max={today}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomStartDate(val);
+                    setEditingStart(false);
+                    try {
+                      if (val) localStorage.setItem("ladderx_search_start", val);
+                      else localStorage.removeItem("ladderx_search_start");
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  onBlur={() => setEditingStart(false)}
+                  className="rounded border border-indigo-500/50 bg-zinc-950 px-1.5 py-0.5 text-[11px] text-zinc-100"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditingStart(true)}
+                  className="inline-flex items-center gap-1 underline decoration-zinc-700 underline-offset-2 hover:text-zinc-200"
+                  title="Click to set your actual job search start date"
+                >
+                  Since {earliestDate}
+                  <Pencil className="h-2.5 w-2.5" />
+                </button>
+              )}
+              <span>· {appliedThisWeek} in 7d</span>
+              <span>· {dailyPace}/day avg</span>
+            </div>
+            <p className="mt-1 text-[11px] text-indigo-300">{moraleNote}</p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1.5 font-medium tabular-nums text-zinc-300">
-            Today: <strong className="text-white">{appliedToday}</strong>
-          </span>
-          <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1.5 font-medium tabular-nums text-zinc-300">
-            7d: <strong className="text-white">{appliedThisWeek}</strong>
-          </span>
-          <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1.5 font-medium tabular-nums text-zinc-300">
-            Pace: <strong className="text-indigo-300">{dailyPace}/day</strong>
-          </span>
+        <div className="flex flex-col items-stretch gap-2 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 font-medium tabular-nums text-zinc-300">
+              Today: <strong className="text-white">{appliedToday}</strong>
+            </span>
+            <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 font-medium tabular-nums text-zinc-300">
+              7d: <strong className="text-white">{appliedThisWeek}</strong>
+            </span>
+            {editingGoal ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const n = Math.max(1, Math.min(25, Number(goalDraft) || 3));
+                  setDailyGoal(n);
+                  setGoalDraft(String(n));
+                  setEditingGoal(false);
+                  try {
+                    localStorage.setItem("ladderx_daily_goal", String(n));
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="inline-flex items-center gap-1"
+              >
+                <input
+                  autoFocus
+                  type="number"
+                  min={1}
+                  max={25}
+                  value={goalDraft}
+                  onChange={(e) => setGoalDraft(e.target.value)}
+                  className="w-12 rounded border border-indigo-500/50 bg-zinc-950 px-1.5 py-0.5 text-[11px] text-zinc-100"
+                />
+                <button
+                  type="submit"
+                  className="rounded bg-indigo-600 px-2 py-0.5 text-[10px] font-medium text-white"
+                >
+                  Set
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setGoalDraft(String(dailyGoal));
+                  setEditingGoal(true);
+                }}
+                className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 font-medium tabular-nums text-zinc-300 hover:border-zinc-700"
+                title="Edit daily application target"
+              >
+                Goal: <strong className="text-indigo-300">{dailyGoal}/day</strong>
+              </button>
+            )}
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800 sm:w-44">
+            <div
+              style={{ width: `${goalPct}%` }}
+              className={`h-full rounded-full transition-all ${
+                appliedToday >= dailyGoal ? "bg-emerald-400" : "bg-indigo-400"
+              }`}
+            />
+          </div>
         </div>
       </motion.section>
 

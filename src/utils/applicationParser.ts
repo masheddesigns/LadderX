@@ -71,12 +71,17 @@ export function parseApplicationUrl(rawUrl: string): ParsedApplicationFields {
       host.split(".").length >= 3
     ) {
       result.company = titleCaseSlug(host.split(".")[1]);
-    } else if (host.includes("linkedin.com") && parts.includes("view")) {
-      const viewSlug = parts[parts.indexOf("view") + 1] ?? "";
-      const atMatch = viewSlug.match(/^(.+?)-at-(.+?)(?:-\d+)?$/i);
-      if (atMatch) {
-        result.position = titleCaseSlug(atMatch[1]);
-        result.company = titleCaseSlug(atMatch[2]);
+    } else if (host.includes("linkedin.com")) {
+      const currentJobId = url.searchParams.get("currentJobId");
+      if (currentJobId && /^\d+$/.test(currentJobId)) {
+        result.applicationUrl = `https://www.linkedin.com/jobs/view/${currentJobId}/`;
+      } else if (parts.includes("view")) {
+        const viewSlug = parts[parts.indexOf("view") + 1] ?? "";
+        const atMatch = viewSlug.match(/^(.+?)-at-(.+?)(?:-\d+)?$/i);
+        if (atMatch) {
+          result.position = titleCaseSlug(atMatch[1]);
+          result.company = titleCaseSlug(atMatch[2]);
+        }
       }
     }
   } catch {

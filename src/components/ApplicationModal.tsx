@@ -583,7 +583,7 @@ export function ApplicationModal({
                 const hints = parseApplicationUrl(val);
                 setForm((prev) => ({
                   ...prev,
-                  applicationUrl: val,
+                  applicationUrl: hints.applicationUrl || val,
                   source:
                     hints.source && hints.source !== "Other"
                       ? hints.source
