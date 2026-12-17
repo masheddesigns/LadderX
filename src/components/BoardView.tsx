@@ -1,14 +1,21 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { ChevronRight, GripVertical } from "lucide-react";
+import { ArrowUpDown, ChevronRight, GripVertical } from "lucide-react";
 import { STATUS_ORDER, type ApplicationStatus, type JobApplication } from "../types";
-import { ResumeBadge, STATUS_THEME, TierBadge } from "./StatusBadge";
+import {
+  ResumeBadge,
+  STATUS_STYLES,
+  STATUS_THEME,
+  TierBadge,
+} from "./StatusBadge";
 
 interface BoardViewProps {
   applications: JobApplication[];
   onSelect: (app: JobApplication) => void;
   onUpdate: (id: string, patch: Partial<JobApplication>) => void;
 }
+
+type BoardSort = "newest" | "fit" | "tier" | "company";
 
 const BOARD_COLUMNS: ApplicationStatus[] = [
   "To Apply",
@@ -27,6 +34,26 @@ export function BoardView({
 }: BoardViewProps) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<ApplicationStatus | null>(null);
+  const [statusTab, setStatusTab] = useState<"ALL" | ApplicationStatus>("ALL");
+  const [sortBy, setSortBy] = useState<BoardSort>("newest");
+
+  const sortedApps = useMemo(() => {
+    const copy = [...applications];
+    copy.sort((a, b) => {
+      if (sortBy === "fit") {
+        return (b.fitScore ?? 0) - (a.fitScore ?? 0);
+      }
+      if (sortBy === "tier") {
+        if (a.tier !== b.tier) return a.tier === "Tier 1" ? -1 : 1;
+        return (b.dateApplied || "").localeCompare(a.dateApplied || "");
+      }
+      if (sortBy === "company") {
+        return a.company.localeCompare(b.company);
+      }
+      return (b.dateApplied || "").localeCompare(a.dateApplied || "");
+    });
+    return copy;
+  }, [applications, sortBy]);
 
   const moveNext = (app: JobApplication) => {
     const idx = STATUS_ORDER.indexOf(app.status);
@@ -50,10 +77,132 @@ export function BoardView({
     }
   };
 
+  const activeTotal = applications.filter((a) =>
+    BOARD_COLUMNS.includes(a.status)
+  ).length;
+
   return (
+    <div className="space-y-4">
+      {/* Status Sub-Tabs & Sort Bar */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0">
+          <button
+            type="button"
+            onClick={() => setStatusTab("ALL")}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+              statusTab === "ALL"
+                ? "border-indigo-500/50 bg-indigo-500/20 text-indigo-200"
+                : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+            }`}
+          >
+            All Active
+            <span className="rounded-full bg-zinc-950/70 px-1.5 py-0.2 text-[10px] tabular-nums">
+              {activeTotal}
+            </span>
+          </button>
+          {STATUS_ORDER.map((st) => {
+            const count = applications.filter((a) => a.status === st).length;
+            const isSelected = statusTab === st;
+            const theme = STATUS_THEME[st];
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusTab(st)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                  isSelected
+                    ? STATUS_STYLES[st]
+                    : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                }`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${theme.dot}`} />
+                {st}
+                <span className="rounded-full bg-zinc-950/60 px-1.5 text-[10px] tabular-nums">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <label className="inline-flex shrink-0 items-center gap-1.5 self-end rounded-lg border border-zinc-800 bg-zinc-900/70 px-2.5 py-1.5 text-xs text-zinc-300 sm:self-auto">
+          <ArrowUpDown className="h-3.5 w-3.5 text-zinc-400" />
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as BoardSort)}
+            className="bg-transparent text-xs text-zinc-100 focus:outline-none"
+          >
+            <option value="newest">Newest Applied</option>
+            <option value="fit">Highest JD Fit</option>
+            <option value="tier">Tier 1 First</option>
+            <option value="company">Company A–Z</option>
+          </select>
+        </label>
+      </div>
+
+      {statusTab !== "ALL" ? (
+        (() => {
+          const cards = sortedApps.filter((a) => a.status === statusTab);
+          const theme = STATUS_THEME[statusTab];
+          if (cards.length === 0) {
+            return (
+              <div className="rounded-xl border border-dashed border-zinc-800 py-12 text-center text-xs text-zinc-500">
+                No applications in <strong>{statusTab}</strong>.
+              </div>
+            );
+          }
+          return (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {cards.map((app) => (
+                <motion.div
+                  layout
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  key={app.id}
+                  onClick={() => onSelect(app)}
+                  className={`cursor-pointer rounded-xl border border-l-2 border-zinc-800 bg-zinc-950/85 p-3.5 transition hover:border-zinc-700 ${theme.cardAccent}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="truncate text-sm font-medium text-zinc-100">
+                      {app.company}
+                    </span>
+                    <TierBadge tier={app.tier} />
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                    {app.position}
+                    {app.salary ? ` · ${app.salary}` : ""}
+                  </p>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1 overflow-hidden">
+                      <ResumeBadge name={app.resumeName} />
+                    </div>
+                    <select
+                      value={app.status}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) =>
+                        onUpdate(app.id, {
+                          status: e.target.value as ApplicationStatus,
+                        })
+                      }
+                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium focus:outline-none ${STATUS_STYLES[app.status]}`}
+                    >
+                      {STATUS_ORDER.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          );
+        })()
+      ) : (
     <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4">
       {BOARD_COLUMNS.map((col) => {
-        const cards = applications.filter((a) => a.status === col);
+        const cards = sortedApps.filter((a) => a.status === col);
         const theme = STATUS_THEME[col];
         const isOver = dragOverCol === col;
 
@@ -159,6 +308,8 @@ export function BoardView({
           </div>
         );
       })}
+    </div>
+      )}
     </div>
   );
 }
