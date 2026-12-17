@@ -293,7 +293,7 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|what you'll do\b|must-have\b|good to have\b|apply(?:\s+now)?\b|save\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about us\b|job description\b|job highlights\b|job match score\b|key skills\b|keyskills\b|what you'll do\b|must-have\b|good to have\b|role category\b|employment type\b|industry type\b|education\b|ug\s*:|pg\s*:|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const isOcrGarbage = (line: string) => {
     const letters = (line.match(/[a-zA-Z]/g) ?? []).length;
@@ -547,7 +547,7 @@ export async function parseMultipleApplications(
 
   // If this looks like a single detailed JD, single hiring poster, or has a direct contact email/CTA, keep as single
   if (
-    /\b(?:about the job|about us\s*:|job title\s*:|job summary\s*:|key responsibilities\s*:|required skillset\s*:|what you'll do|must-have|responsibilities|qualifications|we(?:'re| are)\s+(?:hir\s*\n?\s*ing|hiring)|apply\s+now|send\s+(?:your\s+)?(?:cv|resume)|walk[- ]?in)/i.test(
+    /\b(?:about the job|about us\s*:|job description|job highlights|job title\s*:|job summary\s*:|key responsibilities\s*:|required skillset\s*:|role category\s*:|employment type\s*:|industry type\s*:|what you'll do|must-have|responsibilities|qualifications|we(?:'re| are)\s+(?:hir\s*\n?\s*ing|hiring)|apply\s+now|apply\s+on\s+company\s+site|send\s+(?:your\s+)?(?:cv|resume)|walk[- ]?in)/i.test(
       text
     ) ||
     Boolean(single.contactEmail) ||
