@@ -8,7 +8,9 @@
 
 **Live App:** [ladderx.vercel.app](https://ladderx.vercel.app/)
 
-A fast, mobile-first **ATS Resume Builder, PDF/DOCX Resume Parser, JD Keyword Matcher, and Job Application Tracker** built with React, TypeScript, Vite, Tailwind CSS, Framer Motion, and `@react-pdf/renderer`. Designed for any job seeker (engineers, designers, product managers, analysts, operations) to create tailored resumes, check ATS scores, sync privately with Google Drive, and run an organized job search—100% client-side with zero third-party tracking.
+> **Open-source ATS Resume Builder, Cover Letter Studio, Screenshot/Text Job Importer, Career Ladder & Job Application Tracker** — 100% client-side PWA with optional private Google Drive sync.
+
+A fast, mobile-first career workspace built with React, TypeScript, Vite, Tailwind CSS, Framer Motion, Tesseract.js, and `@react-pdf/renderer`. Designed for any job seeker (engineers, designers, product managers, analysts, operations, healthcare, finance) to build ATS-ready resumes, generate tailored cover letters, import jobs from screenshots/links/text, and track their pipeline—with zero third-party tracking.
 
 ---
 
@@ -52,36 +54,45 @@ ladderX/
 ├── index.html
 ├── package.json
 ├── vercel.json
-├── vite.config.ts                  # Vite + Tailwind v4 + PWA manifest
-├── public/
-│   └── logo.png                    # LadderX app & PWA icon
-└── src/
-    ├── App.tsx                     # Root state, MotionConfig, responsive nav, backup/CSV
-    ├── index.css                   # Theme tokens, custom scrollbars, A4 @media print rules
-    ├── types.ts                    # ResumeDocument, JobApplication, TargetCompany types
-    ├── data/
-    │   └── seed.ts                 # Blank resume factory & optional generic demo data
-    ├── utils/
-    │   ├── atsScorer.ts            # Universal ATS rating, bigram JD matcher & cover letter
-    │   ├── csv.ts                  # Notion CSV importer & CSV exporter
-    │   ├── googleDriveSync.ts      # Google OAuth & private Drive appDataFolder sync
-    │   ├── jdScorer.ts             # Application JD fit scorer (1-5)
-    │   ├── outreach.ts             # Tailored recruiter outreach generator
-    │   ├── pdfExport.tsx           # @react-pdf/renderer multi-page A4 vector PDF export
-    │   └── resumeParser.ts         # PDF/DOCX text & coordinate-matched link extractor
-    └── components/
-        ├── ApplicationModal.tsx    # Bottom-sheet/slide-over drawer, custom Source & JD scorer
-        ├── BoardView.tsx           # Snap-scrolling Kanban pipeline board
-        ├── DashboardView.tsx       # Animated KPIs, follow-ups due, resume & source analytics
-        ├── GoogleIcon.tsx          # Official multi-color Google G icon
-        ├── PrivacyModal.tsx        # In-app Privacy Policy (/privacy)
-        ├── ResumePreview.tsx       # Live auto-scaled multi-page A4 preview
-        ├── ResumesView.tsx         # Resume builder, ATS panel, ⌘K links & sticky auto-save
-        ├── StatusBadge.tsx         # Status, Tier, and Resume badges
-        ├── SupportModal.tsx        # Settings/About, Google Drive sync, version edit & Delete All
-        ├── TableView.tsx           # Searchable table & mobile card list
-        ├── TermsModal.tsx          # In-app Terms of Service (/terms)
-        └── WatchlistView.tsx       # Target companies watchlist & weekly check tracker
+    ├── vite.config.ts                  # Vite + Tailwind v4 + PWA manifest & share_target
+    ├── public/
+    │   └── logo.png                    # LadderX app & PWA icon
+    └── src/
+        ├── App.tsx                     # Root state, onboarding, auto-expire, toast & Drive sync
+        ├── index.css                   # Theme tokens, PWA safe-area rules, A4 @media print
+        ├── types.ts                    # ResumeDocument, JobApplication, TargetCompany types
+        ├── data/
+        │   ├── jobSources.ts           # India, US, UK, UAE & Global job boards + URL matcher
+        │   └── seed.ts                 # Blank resume factory & optional demo data
+        ├── utils/
+        │   ├── applicationParser.ts    # Text, multi-screenshot OCR, poster & URL parser + dedup
+        │   ├── atsScorer.ts            # OpenResume/Resume-Matcher ATS rubric & bullet coach
+        │   ├── careerLadder.ts         # 4-stage Career Ladder, skill gaps & profile audit
+        │   ├── coverLetter.ts          # 4-tone Cover Letter generator & matching A4 PDF export
+        │   ├── csv.ts                  # Notion CSV importer (with dedup) & CSV exporter
+        │   ├── googleDriveSync.ts      # Google OAuth & private Drive appDataFolder sync
+        │   ├── jdScorer.ts             # Unified Application JD fit scorer (1-5)
+        │   ├── outreach.ts             # Tailored recruiter outreach generator
+        │   ├── pdfExport.tsx           # @react-pdf/renderer multi-page A4 vector PDF export
+        │   ├── resumeParser.ts         # PDF/DOCX text & coordinate-matched link extractor
+        │   └── shareResume.ts          # Compressed #share=... URL encoder & HR intro pack
+        └── components/
+            ├── ApplicationModal.tsx    # Quick Import, duplicate merge, salary, timeline & JD scorer
+            ├── BoardView.tsx           # Color-coded Kanban with status sub-tabs, sort & D&D
+            ├── CoverLetterModal.tsx    # Cover Letter Studio with 4 frameworks & A4 PDF export
+            ├── DashboardView.tsx       # Job Search Digest, KPIs, Career Ladder & Profile Audit
+            ├── GoogleIcon.tsx          # Official multi-color Google G icon
+            ├── OnboardingModal.tsx     # Goal-based first-visit onboarding router
+            ├── PrivacyModal.tsx        # In-app Privacy Policy (/privacy)
+            ├── ResumePreview.tsx       # Live auto-scaled multi-page A4 preview
+            ├── ResumesView.tsx         # Resume builder, ATS ring, bullet coach & sticky auto-save
+            ├── ShareResumeModal.tsx    # Read-only share link & HR intro pack modal
+            ├── SharedResumeView.tsx    # Public read-only shared resume viewer
+            ├── StatusBadge.tsx         # Stage color system, status, tier & resume badges
+            ├── SupportModal.tsx        # Settings, Drive sync, version edit, auto-expire & Delete All
+            ├── TableView.tsx           # Searchable table, 21d+ stale flags & bulk actions
+            ├── TermsModal.tsx          # In-app Terms of Service (/terms)
+            └── WatchlistView.tsx       # Target companies watchlist & weekly check tracker
 ```
 
 ---
