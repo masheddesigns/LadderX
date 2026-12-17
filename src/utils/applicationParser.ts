@@ -306,7 +306,15 @@ export async function parseApplicationText(
 
   const cleanLines = text
     .split("\n")
-    .map((l) => stripOcrPrefix(l.trim()))
+    .map((l) =>
+      stripOcrPrefix(
+        l
+          .trim()
+          .replace(/\b(?:0\s+)?U\s*1\/\s*UX\b/gi, "UI/UX")
+          .replace(/\b(?:we(?:'re| are)\s+(?:hir\s*ing|hiring)?|hiring\s*:?)\s+/gi, "")
+          .replace(/\s+(?:https?:\/\/|www\.)\S+/gi, "")
+      )
+    )
     .filter(
       (l) =>
         l.length >= 2 &&
@@ -318,6 +326,9 @@ export async function parseApplicationText(
         !isOcrGarbage(l) &&
         !/·\s*\d+\s*(?:minutes?|hours?|days?|weeks?|months?)\s+ago/i.test(l) &&
         !/\bover \d+ applicants\b/i.test(l) &&
+        !/^[A-Za-z .'-]+,\s*[A-Za-z .'-]+(?:\s*\((?:on-site|hybrid|remote)\))?$/i.test(
+          l
+        ) &&
         !/^(location|salary|compensation|pay|experience|posted|job type|employment type|department|team)\s*[:\-]/i.test(
           l
         )
@@ -375,7 +386,10 @@ export async function parseApplicationText(
   }
 
   const ROLE_TITLE_RE =
-    /\b(designer|engineer|developer|manager|lead|architect|analyst|director|specialist|consultant|intern|head|vp|coordinator|executive|ui\/ux|ux|product|software|frontend|backend|full[- ]?stack|data|devops)\b/i;
+    /\b(designer|engineer|developer|manager|lead|architect|analyst|scientist|director|specialist|consultant|intern|trainee|head|vp|chief|coordinator|executive|associate|strategist|recruiter|accountant|auditor|marketer|writer|editor|officer|supervisor|technician|administrator|tutor|teacher|instructor|nurse|ui\/ux|ux|ui|product|software|frontend|backend|full[- ]?stack|data|devops|qa|sdet)\b/i;
+
+  const SKILL_TAG_RE =
+    /^(ux thinking|user research|design systems?|figma\b|case[- ]study\b|prototyping\b|wireframing\b|html\b|css\b|react\b|tailwind\b)/i;
 
   const formatPosterCase = (str: string) => {
     const isAllUpper = str === str.toUpperCase() && /[A-Z]/.test(str);
@@ -416,8 +430,9 @@ export async function parseApplicationText(
     const roleIdx = mergedLines.findIndex(
       (l) =>
         ROLE_TITLE_RE.test(l) &&
+        !SKILL_TAG_RE.test(l) &&
         l.toLowerCase() !== company.toLowerCase() &&
-        !/\b(remote|hybrid|on-site|bengaluru|trivandrum|india|kerala)\b/i.test(l)
+        !LOCATION_MODE_RE.test(l)
     );
     if (roleIdx >= 0) {
       if (!position) position = formatPosterCase(mergedLines[roleIdx]);
@@ -496,7 +511,7 @@ export async function parseApplicationText(
 }
 
 const LOCATION_MODE_RE =
-  /\((?:on-site|hybrid|remote)\)|\b(?:bengaluru|bangalore|trivandrum|thiruvananthapuram|chennai|mumbai|delhi|hyderabad|pune|kochi|dubai|london|new york|san francisco|india)\b/i;
+  /\((?:on-site|hybrid|remote|in-person)\)|^[A-Za-z .'-]+,\s*[A-Za-z .'-]+$|\b(?:bengaluru|bangalore|trivandrum|thiruvananthapuram|chennai|mumbai|delhi|ncr|noida|gurgaon|gurugram|hyderabad|pune|kochi|kozhikode|manjeri|kerala|karnataka|maharashtra|tamil nadu|india|dubai|abu dhabi|sharjah|uae|riyadh|doha|london|manchester|uk|united kingdom|new york|san francisco|seattle|austin|boston|chicago|california|texas|usa|united states|canada|toronto|vancouver|singapore|australia|sydney|melbourne|germany|berlin|remote|hybrid|on-site)\b/i;
 
 export async function parseMultipleApplications(
   rawText: string
@@ -507,17 +522,22 @@ export async function parseMultipleApplications(
   const single = await parseApplicationText(text);
   const defaultSource = single.source ?? "Other";
 
-  // If this looks like a single detailed JD or a single hiring poster, keep as single
+  // If this looks like a single detailed JD, single hiring poster, or has a direct contact email/CTA, keep as single
   if (
-    /\b(about the job|what you'll do|must-have|responsibilities|we(?:'re| are)\s+(?:hir\s*\n?\s*ing|hiring)|apply\s+now)\b/i.test(
+    /\b(about the job|what you'll do|must-have|responsibilities|qualifications|we(?:'re| are)\s+(?:hir\s*\n?\s*ing|hiring)|apply\s+now|send\s+(?:your\s+)?(?:cv|resume)|walk[- ]?in)\b/i.test(
       text
-    )
+    ) ||
+    Boolean(single.contactEmail) ||
+    /\b(join\s+a\s+|design\s+better\s+)/i.test(text)
   ) {
     return [single];
   }
 
   const ROLE_TITLE_RE =
-    /\b(designer|engineer|developer|manager|lead|architect|analyst|director|specialist|consultant|intern|head|vp|coordinator|executive|expert|ui\/ux|ux|product|software|frontend|backend|full[- ]?stack|data|devops)\b/i;
+    /\b(designer|engineer|developer|manager|lead|architect|analyst|scientist|director|specialist|consultant|intern|trainee|head|vp|chief|coordinator|executive|associate|strategist|recruiter|accountant|auditor|marketer|writer|editor|officer|supervisor|technician|administrator|tutor|teacher|instructor|nurse|expert|ui\/ux|ux|product|software|frontend|backend|full[- ]?stack|data|devops|qa|sdet)\b/i;
+
+  const SKILL_TAG_RE =
+    /^(ux thinking|user research|design systems?|figma\b|case[- ]study\b|prototyping\b|wireframing\b)/i;
 
   const UI_NOISE_RE =
     /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|apply\b|save\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|prep for this interview|application sent|recruiter last active|what may work|following criteria|early applicant|keyskills|detail view|work experience|industry|department|date posted|\d+ connection works here|\d+\s+months?\s+ago)/i;
@@ -565,6 +585,7 @@ export async function parseMultipleApplications(
     const line = lines[i];
     if (
       !ROLE_TITLE_RE.test(line) ||
+      SKILL_TAG_RE.test(line) ||
       LOCATION_MODE_RE.test(line) ||
       COMPANY_HINT_RE.test(line)
     ) {
