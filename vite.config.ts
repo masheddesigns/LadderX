@@ -18,8 +18,8 @@ export default defineConfig({
         short_name: "LadderX",
         description:
           "Local-first job application tracker, JD fit scorer, and career pipeline dashboard.",
-        theme_color: "#111d34",
-        background_color: "#111d34",
+        theme_color: "#15140f",
+        background_color: "#15140f",
         display: "standalone",
         start_url: "/",
         share_target: {
