@@ -68,7 +68,8 @@ function attachLinksToLine(chunks: PdfTextChunk[], links: PdfLinkBox[]): string 
     .filter(Boolean)
     .join(" ")
     .replace(/\(\s+\[/g, "([")
-    .replace(/\]\(([^)]+)\)\s+\)/g, "]($1))");
+    .replace(/\]\(([^)]+)\)\s+\)/g, "]($1))")
+    .replace(/\s+([,.;:!?])/g, "$1");
 }
 
 function groupChunksIntoLines(
@@ -507,10 +508,7 @@ export function parseResumeText(
     doc.summary = stripMdLinks(buckets.summary.join(" "));
   } else {
     const tailCandidates = headerCandidates.filter(
-      (l, idx) =>
-        idx > Math.max(nameIdx, headlineIdx) &&
-        l !== locationLine &&
-        (l.length >= 45 || looksLikeSkillCluster(l))
+      (l, idx) => idx > Math.max(nameIdx, headlineIdx) && l !== locationLine
     );
     // Split from the end: trailing lines that look like skill clusters are skills; everything before is summary
     let splitIdx = tailCandidates.length;
@@ -847,9 +845,13 @@ export function parseResumeText(
 
       if (looksLikeProjectTitle) {
         pushProject();
+        const formattedName = cleanLine.replace(
+          /\s+(\d+\s+(?:months?|years?|yrs?))$/i,
+          " ($1)"
+        );
         currentProj = {
           id: `proj-${Date.now()}-${projectList.length}`,
-          name: cleanLine,
+          name: formattedName,
           description: "",
           linkLabel: linkFound?.label ?? "",
           linkUrl: linkFound?.url ?? "",
