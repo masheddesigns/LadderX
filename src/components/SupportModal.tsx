@@ -8,6 +8,7 @@ import {
   Download,
   ExternalLink,
   Github,
+  Globe,
   LogOut,
   Mail,
   Pencil,
@@ -48,6 +49,7 @@ interface SupportModalProps {
 
 const GITHUB_URL = "https://github.com/masheddesigns/LadderX";
 const BUG_URL = "https://github.com/masheddesigns/LadderX/issues/new";
+const DEVELOPER_WEBSITE_URL = "https://sivek.vercel.app/";
 const SUPPORT_EMAIL = "mashingdesigns@gmail.com";
 const VERSION_KEY = "ladderx_app_version";
 const DEFAULT_VERSION = `v${pkg.version}`;
@@ -363,6 +365,26 @@ export function SupportModal({
 
         {/* Action Links */}
         <div className="mt-4 space-y-2">
+          <a
+            href={DEVELOPER_WEBSITE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-xs transition hover:border-zinc-700 hover:bg-zinc-900"
+          >
+            <span className="flex items-center gap-3">
+              <Globe className="h-4 w-4 text-emerald-400" />
+              <span>
+                <span className="block font-medium text-zinc-100">
+                  Developer Website
+                </span>
+                <span className="text-[11px] text-zinc-400">
+                  Sivek K Raveendran · sivek.vercel.app
+                </span>
+              </span>
+            </span>
+            <ExternalLink className="h-3.5 w-3.5 text-zinc-400" />
+          </a>
+
           <a
             href={GITHUB_URL}
             target="_blank"
