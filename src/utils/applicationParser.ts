@@ -215,7 +215,7 @@ export async function parseApplicationText(
   let source = inferJobSource(text, applicationUrl);
   if (
     source === "Other" &&
-    (/prep for this interview|application sent \d+|recruiter last active|keyskills|what may work/i.test(
+    (/prep for this interview|application sent \d+|recruiter last active|keyskills|what may work|must have key skills|other key skills|job details\s*about company|role category/i.test(
       text
     ))
   ) {
@@ -297,7 +297,23 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about us\b|job description\b|job highlights\b|job match score\b|key skills\b|keyskills\b|what you'll do\b|must-have\b|good to have\b|role category\b|employment type\b|industry type\b|education\b|ug\s*:|pg\s*:|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about us\b|job details\s*about company\b|job description\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you'll do\b|must-have\b|good to have\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|posted\s+\d+\s+(?:minutes?|hours?|days?|weeks?|months?)\s+ago\b|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+
+  const METADATA_LABEL_RE =
+    /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills)$/i;
+
+  const stripMetadataLabelValuePairs = (rawLines: string[]) => {
+    const kept: string[] = [];
+    for (let i = 0; i < rawLines.length; i++) {
+      const trimmed = rawLines[i].trim();
+      if (METADATA_LABEL_RE.test(trimmed)) {
+        i += 1; // Skip both the label line and its value line right below it
+        continue;
+      }
+      kept.push(rawLines[i]);
+    }
+    return kept;
+  };
 
   const isOcrGarbage = (line: string) => {
     const letters = (line.match(/[a-zA-Z]/g) ?? []).length;
@@ -323,12 +339,12 @@ export async function parseApplicationText(
     .replace(/\b\d\.\d\s*\d*\s*reviews?\b/gi, "")
     .replace(/\b\d{4,}\s*reviews?\b/gi, "");
 
-  const cleanLines = unwrappedText
-    .split("\n")
+  const cleanLines = stripMetadataLabelValuePairs(unwrappedText.split("\n"))
     .map((l) =>
       stripOcrPrefix(
         l
           .trim()
+          .replace(/^client of\s+/i, "")
           .replace(/\b(?:0\s+)?U\s*1\/\s*UX\b/gi, "UI/UX")
           .replace(/\b(?:we(?:'re| are)\s+(?:hir\s*ing|hiring)?|hiring\s*:?)\s+/gi, "")
           .replace(/\s+(?:https?:\/\/|www\.)\S+/gi, "")
