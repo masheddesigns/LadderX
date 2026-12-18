@@ -48,7 +48,8 @@ export function getGoogleClientId(): string {
 
 const SCOPES =
   "https://www.googleapis.com/auth/drive.appdata openid email profile";
-const SYNC_FILE_NAME = "ladderx-sync.json";
+const SYNC_FILE_NAME_GZ = "ladderx-sync.json.gz";
+const SYNC_FILE_NAME_LEGACY = "ladderx-sync.json";
 const TOKEN_STORAGE_KEY = "ladderx_google_token";
 
 export function saveStoredGoogleToken(
@@ -142,9 +143,36 @@ export async function fetchGoogleUserProfile(
   };
 }
 
-async function findSyncFileId(accessToken: string): Promise<string | null> {
+async function compressJsonGzip(json: string): Promise<Uint8Array | null> {
+  if (typeof CompressionStream === "undefined") return null;
+  const encoded = new TextEncoder().encode(json);
+  const cs = new CompressionStream("gzip");
+  const writer = cs.writable.getWriter();
+  await writer.write(encoded);
+  await writer.close();
+  const buf = await new Response(cs.readable).arrayBuffer();
+  return new Uint8Array(buf);
+}
+
+async function decompressIfGzip(buf: ArrayBuffer): Promise<string> {
+  const bytes = new Uint8Array(buf);
+  const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+  if (!isGzip || typeof DecompressionStream === "undefined") {
+    return new TextDecoder().decode(bytes);
+  }
+  const ds = new DecompressionStream("gzip");
+  const writer = ds.writable.getWriter();
+  await writer.write(bytes);
+  await writer.close();
+  const out = await new Response(ds.readable).arrayBuffer();
+  return new TextDecoder().decode(out);
+}
+
+async function findSyncFile(
+  accessToken: string
+): Promise<{ id: string; isLegacy: boolean } | null> {
   const query = encodeURIComponent(
-    `name='${SYNC_FILE_NAME}' and trashed=false`
+    `(name='${SYNC_FILE_NAME_GZ}' or name='${SYNC_FILE_NAME_LEGACY}') and trashed=false`
   );
   const res = await fetch(
     `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${query}&fields=files(id,name,modifiedTime)`,
@@ -156,18 +184,25 @@ async function findSyncFileId(accessToken: string): Promise<string | null> {
     if (res.status === 401) throw new Error("TOKEN_EXPIRED");
     throw new Error("Failed to query Google Drive.");
   }
-  const data = await res.json();
-  return data.files?.[0]?.id ?? null;
+  const data = (await res.json()) as {
+    files?: Array<{ id: string; name: string }>;
+  };
+  const files = data.files ?? [];
+  const gzFile = files.find((f) => f.name === SYNC_FILE_NAME_GZ);
+  if (gzFile) return { id: gzFile.id, isLegacy: false };
+  const legacyFile = files.find((f) => f.name === SYNC_FILE_NAME_LEGACY);
+  if (legacyFile) return { id: legacyFile.id, isLegacy: true };
+  return null;
 }
 
 export async function loadFromGoogleDrive(
   accessToken: string
 ): Promise<LadderXCloudPayload | null> {
-  const fileId = await findSyncFileId(accessToken);
-  if (!fileId) return null;
+  const file = await findSyncFile(accessToken);
+  if (!file) return null;
 
   const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
+    `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
     }
@@ -176,34 +211,50 @@ export async function loadFromGoogleDrive(
     if (res.status === 401) throw new Error("TOKEN_EXPIRED");
     throw new Error("Failed to download LadderX backup from Google Drive.");
   }
-  return (await res.json()) as LadderXCloudPayload;
+  const buf = await res.arrayBuffer();
+  const jsonText = await decompressIfGzip(buf);
+  return JSON.parse(jsonText) as LadderXCloudPayload;
 }
 
 export async function saveToGoogleDrive(
   accessToken: string,
   payload: LadderXCloudPayload
 ): Promise<void> {
-  const existingId = await findSyncFileId(accessToken);
-  const metadata = existingId
-    ? { name: SYNC_FILE_NAME }
-    : { name: SYNC_FILE_NAME, parents: ["appDataFolder"] };
+  const existing = await findSyncFile(accessToken);
+  const jsonStr = JSON.stringify(payload);
+  const gzipped = await compressJsonGzip(jsonStr);
+
+  // Only patch existing file if it's already the .gz file; otherwise create the compact .gz file
+  const patchId = existing && !existing.isLegacy ? existing.id : null;
+  const targetName = gzipped ? SYNC_FILE_NAME_GZ : SYNC_FILE_NAME_LEGACY;
+  const metadata = patchId
+    ? { name: targetName }
+    : { name: targetName, parents: ["appDataFolder"] };
 
   const boundary = `ladderx_boundary_${Date.now()}`;
-  const body =
+  const headerPart =
     `--${boundary}\r\n` +
     `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
     `${JSON.stringify(metadata)}\r\n` +
     `--${boundary}\r\n` +
-    `Content-Type: application/json\r\n\r\n` +
-    `${JSON.stringify(payload)}\r\n` +
-    `--${boundary}--`;
+    `Content-Type: ${gzipped ? "application/gzip" : "application/json"}\r\n\r\n`;
+  const footerPart = `\r\n--${boundary}--`;
 
-  const url = existingId
-    ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
+  const body = new Blob(
+    [
+      headerPart,
+      gzipped ? new Blob([gzipped.buffer as ArrayBuffer]) : jsonStr,
+      footerPart,
+    ],
+    { type: `multipart/related; boundary=${boundary}` }
+  );
+
+  const url = patchId
+    ? `https://www.googleapis.com/upload/drive/v3/files/${patchId}?uploadType=multipart`
     : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
 
   const res = await fetch(url, {
-    method: existingId ? "PATCH" : "POST",
+    method: patchId ? "PATCH" : "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": `multipart/related; boundary=${boundary}`,
@@ -214,5 +265,13 @@ export async function saveToGoogleDrive(
   if (!res.ok) {
     if (res.status === 401) throw new Error("TOKEN_EXPIRED");
     throw new Error("Failed to sync data to Google Drive.");
+  }
+
+  // Clean up old uncompressed legacy file once the compact .gz backup is saved
+  if (gzipped && existing?.isLegacy) {
+    void fetch(`https://www.googleapis.com/drive/v3/files/${existing.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }).catch(() => {});
   }
 }

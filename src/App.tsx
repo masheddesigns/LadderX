@@ -242,6 +242,14 @@ export default function App() {
     }
   }, [watchlist]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem("ladderx_local_updated_at", new Date().toISOString());
+    } catch {
+      // ignore storage errors
+    }
+  }, [applications, resumes, watchlist]);
+
   const performDriveSave = async (token: string) => {
     setSyncStatus("syncing");
     setSyncError("");
@@ -280,6 +288,7 @@ export default function App() {
   }, [applications, resumes, watchlist, googleToken]);
 
   const handleGoogleSignIn = async () => {
+    const wasReconnecting = Boolean(googleUser);
     setSyncStatus("syncing");
     setSyncError("");
     try {
@@ -298,11 +307,66 @@ export default function App() {
         resumes.length === 0 &&
         watchlist.length === 0;
 
-      if (cloud && (localEmpty || window.confirm("Found existing LadderX data in your Google Drive. Load it now? (Cancel to keep local data and update Drive)"))) {
+      if (!cloud) {
+        await performDriveSave(token);
+        return;
+      }
+
+      const cloudApps = Array.isArray(cloud.applications) ? cloud.applications : [];
+      const cloudResumes = Array.isArray(cloud.resumes) ? cloud.resumes : [];
+      const cloudWatchlist = Array.isArray(cloud.watchlist) ? cloud.watchlist : [];
+
+      const dataMatches =
+        cloudApps.length === applications.length &&
+        cloudResumes.length === resumes.length &&
+        cloudWatchlist.length === watchlist.length &&
+        JSON.stringify({ a: cloudApps, r: cloudResumes, w: cloudWatchlist }) ===
+          JSON.stringify({ a: applications, r: resumes, w: watchlist });
+
+      if (dataMatches) {
+        setSyncStatus("synced");
+        setLastSyncedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+        return;
+      }
+
+      let localNewer = false;
+      if (wasReconnecting && cloud.updatedAt) {
+        try {
+          const localTs = Date.parse(localStorage.getItem("ladderx_local_updated_at") || "");
+          const cloudTs = Date.parse(cloud.updatedAt);
+          if (Number.isFinite(localTs) && Number.isFinite(cloudTs) && localTs > cloudTs) {
+            localNewer = true;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (localNewer) {
+        await performDriveSave(token);
+        return;
+      }
+
+      const cloudWhen = cloud.updatedAt
+        ? new Date(cloud.updatedAt).toLocaleString([], {
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : "earlier";
+
+      const shouldLoadCloud =
+        localEmpty ||
+        window.confirm(
+          `Found Google Drive backup (${cloudResumes.length} resumes, ${cloudApps.length} apps, saved ${cloudWhen}).\n\nOK = Load Drive backup\nCancel = Keep local (${resumes.length} resumes, ${applications.length} apps) & update Drive`
+        );
+
+      if (shouldLoadCloud) {
         skipNextAutoSync.current = true;
-        if (Array.isArray(cloud.applications)) setApplications(cloud.applications);
-        if (Array.isArray(cloud.resumes)) setResumes(cloud.resumes);
-        if (Array.isArray(cloud.watchlist)) setWatchlist(cloud.watchlist);
+        setApplications(cloudApps);
+        setResumes(cloudResumes);
+        setWatchlist(cloudWatchlist);
         setSyncStatus("synced");
         setLastSyncedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       } else {
