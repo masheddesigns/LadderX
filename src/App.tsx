@@ -23,8 +23,10 @@ import {
 import type { JobApplication, ResumeDocument, TargetCompany } from "./types";
 import { exportApplicationsCsv, importApplicationsCsv } from "./utils/csv";
 import {
+  clearStoredGoogleToken,
   fetchGoogleUserProfile,
   loadFromGoogleDrive,
+  loadStoredGoogleToken,
   requestGoogleAccessToken,
   saveToGoogleDrive,
   type GoogleUserProfile,
@@ -119,7 +121,9 @@ export default function App() {
       window.location.pathname === "/terms" || window.location.hash === "#terms"
     );
   });
-  const [googleToken, setGoogleToken] = useState<string>("");
+  const [googleToken, setGoogleToken] = useState<string>(() =>
+    loadStoredGoogleToken()
+  );
   const [googleUser, setGoogleUser] = useState<GoogleUserProfile | null>(() => {
     try {
       const raw = localStorage.getItem("ladderx_google_user");
@@ -253,8 +257,9 @@ export default function App() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Sync failed";
       if (msg === "TOKEN_EXPIRED") {
+        clearStoredGoogleToken();
         setGoogleToken("");
-        setSyncError("Session expired — click Sign in to reconnect.");
+        setSyncError("Session expired — click Reconnect to sync.");
       } else {
         setSyncError(msg);
       }
@@ -278,7 +283,10 @@ export default function App() {
     setSyncStatus("syncing");
     setSyncError("");
     try {
-      const token = await requestGoogleAccessToken(googleUser ? "" : "consent");
+      const token = await requestGoogleAccessToken(
+        googleUser ? "" : "consent",
+        googleUser?.email
+      );
       const profile = await fetchGoogleUserProfile(token);
       setGoogleToken(token);
       setGoogleUser(profile);
@@ -307,6 +315,10 @@ export default function App() {
   };
 
   const handleGoogleSignOut = () => {
+    if (googleToken) {
+      window.google?.accounts?.oauth2?.revoke?.(googleToken);
+    }
+    clearStoredGoogleToken();
     setGoogleToken("");
     setGoogleUser(null);
     setSyncStatus("idle");
@@ -694,12 +706,20 @@ export default function App() {
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
-            {googleUser && googleToken ? (
+            {googleUser ? (
               <button
                 type="button"
-                onClick={() => setSupportOpen(true)}
+                onClick={() =>
+                  googleToken
+                    ? setSupportOpen(true)
+                    : void handleGoogleSignIn()
+                }
                 className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-zinc-700"
-                title={`Signed in as ${googleUser.email}`}
+                title={
+                  googleToken
+                    ? `Signed in as ${googleUser.email}`
+                    : `Signed in as ${googleUser.email} — click to reconnect Drive sync`
+                }
               >
                 {googleUser.picture ? (
                   <img
@@ -708,10 +728,18 @@ export default function App() {
                     className="h-4 w-4 rounded-full"
                   />
                 ) : (
-                  <Cloud className="h-3.5 w-3.5 text-emerald-400" />
+                  <Cloud
+                    className={`h-3.5 w-3.5 ${
+                      googleToken ? "text-emerald-400" : "text-amber-400"
+                    }`}
+                  />
                 )}
                 <span className="hidden sm:inline">
-                  {syncStatus === "syncing" ? "Syncing..." : "Synced"}
+                  {!googleToken
+                    ? "Reconnect"
+                    : syncStatus === "syncing"
+                      ? "Syncing..."
+                      : "Synced"}
                 </span>
               </button>
             ) : (

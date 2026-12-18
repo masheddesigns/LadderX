@@ -15,6 +15,7 @@ export interface LadderXCloudPayload {
 
 interface TokenResponse {
   access_token?: string;
+  expires_in?: number;
   error?: string;
 }
 
@@ -26,6 +27,7 @@ declare global {
           initTokenClient: (config: {
             client_id: string;
             scope: string;
+            hint?: string;
             callback: (resp: TokenResponse) => void;
           }) => {
             requestAccessToken: (opts?: { prompt?: string }) => void;
@@ -47,8 +49,55 @@ export function getGoogleClientId(): string {
 const SCOPES =
   "https://www.googleapis.com/auth/drive.appdata openid email profile";
 const SYNC_FILE_NAME = "ladderx-sync.json";
+const TOKEN_STORAGE_KEY = "ladderx_google_token";
 
-export function requestGoogleAccessToken(prompt = ""): Promise<string> {
+export function saveStoredGoogleToken(
+  token: string,
+  expiresInSeconds = 3600
+): void {
+  try {
+    const ttlMs = Math.max(expiresInSeconds - 60, 60) * 1000;
+    localStorage.setItem(
+      TOKEN_STORAGE_KEY,
+      JSON.stringify({ token, expiresAt: Date.now() + ttlMs })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadStoredGoogleToken(): string {
+  try {
+    const raw = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (!raw) return "";
+    const parsed = JSON.parse(raw) as { token?: string; expiresAt?: number };
+    if (
+      typeof parsed.token === "string" &&
+      parsed.token &&
+      typeof parsed.expiresAt === "number" &&
+      Date.now() < parsed.expiresAt
+    ) {
+      return parsed.token;
+    }
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  return "";
+}
+
+export function clearStoredGoogleToken(): void {
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function requestGoogleAccessToken(
+  prompt = "",
+  hint?: string
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const oauth2 = window.google?.accounts?.oauth2;
     if (!oauth2) {
@@ -63,11 +112,13 @@ export function requestGoogleAccessToken(prompt = ""): Promise<string> {
     const client = oauth2.initTokenClient({
       client_id: getGoogleClientId(),
       scope: SCOPES,
+      ...(hint ? { hint } : {}),
       callback: (resp) => {
         if (resp.error || !resp.access_token) {
           reject(new Error(resp.error || "Google authorization cancelled."));
           return;
         }
+        saveStoredGoogleToken(resp.access_token, resp.expires_in ?? 3600);
         resolve(resp.access_token);
       },
     });
