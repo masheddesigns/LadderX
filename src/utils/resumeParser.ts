@@ -8,6 +8,7 @@ import {
   type ResumeDocument,
   type ResumeEducationItem,
   type ResumeExperienceItem,
+  type ResumeProjectItem,
   type ResumeSkillGroup,
 } from "../types";
 
@@ -68,6 +69,58 @@ function attachLinksToLine(chunks: PdfTextChunk[], links: PdfLinkBox[]): string 
     .join(" ")
     .replace(/\(\s+\[/g, "([")
     .replace(/\]\(([^)]+)\)\s+\)/g, "]($1))");
+}
+
+function groupChunksIntoLines(
+  chunks: PdfTextChunk[],
+  pageLinks: PdfLinkBox[]
+): string[] {
+  const sorted = [...chunks].sort((a, b) => a.y - b.y || a.x1 - b.x1);
+  const lines: PdfTextChunk[][] = [];
+  for (const ch of sorted) {
+    const lastLine = lines[lines.length - 1];
+    if (lastLine && Math.abs(ch.y - lastLine[0].y) <= 4) {
+      lastLine.push(ch);
+    } else {
+      lines.push([ch]);
+    }
+  }
+  return lines.map((lineChunks) => attachLinksToLine(lineChunks, pageLinks));
+}
+
+function orderPageLinesWithColumns(
+  chunks: PdfTextChunk[],
+  pageLinks: PdfLinkBox[],
+  pageWidth: number
+): string[] {
+  if (chunks.length < 12 || pageWidth <= 0) {
+    return groupChunksIntoLines(chunks, pageLinks);
+  }
+
+  for (const ratio of [0.36, 0.42, 0.5]) {
+    const splitX = pageWidth * ratio;
+    const left = chunks.filter((c) => c.x2 <= splitX + 4);
+    const right = chunks.filter((c) => c.x1 >= splitX - 4);
+    const crossing = chunks.filter(
+      (c) => c.x1 < splitX - 4 && c.x2 > splitX + 4
+    );
+
+    if (left.length >= 6 && right.length >= 6 && crossing.length <= 2) {
+      const topCrossing = crossing.filter(
+        (c) =>
+          c.y <= Math.min(...left.map((l) => l.y), ...right.map((r) => r.y)) + 40
+      );
+      const bottomCrossing = crossing.filter((c) => !topCrossing.includes(c));
+      return [
+        ...groupChunksIntoLines(topCrossing, pageLinks),
+        ...groupChunksIntoLines(left, pageLinks),
+        ...groupChunksIntoLines(right, pageLinks),
+        ...groupChunksIntoLines(bottomCrossing, pageLinks),
+      ];
+    }
+  }
+
+  return groupChunksIntoLines(chunks, pageLinks);
 }
 
 export async function extractTextFromFile(
@@ -133,21 +186,49 @@ export async function extractTextFromFile(
         chunks.push({ str: item.str, x1, x2: x1 + width, y });
       }
 
-      // Sort visually top-to-bottom in viewport space (y increases downward), then left-to-right
-      chunks.sort((a, b) => a.y - b.y || a.x1 - b.x1);
-      const lines: PdfTextChunk[][] = [];
-      for (const ch of chunks) {
-        const lastLine = lines[lines.length - 1];
-        if (lastLine && Math.abs(ch.y - lastLine[0].y) <= 4) {
-          lastLine.push(ch);
-        } else {
-          lines.push([ch]);
-        }
-      }
-
-      pages.push(
-        lines.map((chunks) => attachLinksToLine(chunks, pageLinks)).join("\n")
+      // Sort visually top-to-bottom in viewport space (y increases downward), respecting two-column layouts
+      const pageLines = orderPageLinesWithColumns(
+        chunks,
+        pageLinks,
+        viewport.width
       );
+      pages.push(pageLines.join("\n"));
+    }
+
+    // OCR fallback for scanned / image-only PDFs (e.g. flattened Canva/Figma exports)
+    if (
+      pages.join("\n").trim().length < 40 &&
+      typeof document !== "undefined"
+    ) {
+      try {
+        const { extractTextFromScreenshot } = await import(
+          "./applicationParser"
+        );
+        const ocrPages: string[] = [];
+        const maxOcrPages = Math.min(pdf.numPages, 3);
+        for (let p = 1; p <= maxOcrPages; p++) {
+          const page = await pdf.getPage(p);
+          const viewport = page.getViewport({ scale: 2 });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(viewport.width);
+          canvas.height = Math.round(viewport.height);
+          const ctx = canvas.getContext("2d");
+          if (!ctx) continue;
+          await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+          const blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, "image/png")
+          );
+          if (blob) {
+            const text = await extractTextFromScreenshot(blob);
+            if (text.trim()) ocrPages.push(text.trim());
+          }
+        }
+        if (ocrPages.length > 0) {
+          return { text: ocrPages.join("\n"), urls: [...new Set(urls)] };
+        }
+      } catch {
+        // Fall through to normal empty-text handling in ResumesView
+      }
     }
 
     return { text: pages.join("\n"), urls: [...new Set(urls)] };
@@ -266,14 +347,47 @@ export function parseResumeText(
     references: [],
   };
 
+  const dynamicBuckets = new Map<string, string[]>();
+  const toTitleCase = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+  const EXTRA_SECTION_HEADING_RE =
+    /^(patents?|open\s+source(\s+contributions?)?|speaking|talks?|presentations?|coursework|relevant\s+coursework|clients?|tech\s+stack|tools?(\s*&\s*technologies)?|hackathons?|conferences?|extracurricular(\s+activities)?|memberships?|affiliations?|key\s+achievements?|highlights?|qualifications?|strengths?|teaching(\s+experience)?|mentorship|boards?(\s*&\s*advisory)?|military\s+service)$/i;
+
+  const detectDynamicHeading = (line: string): string | null => {
+    if (/[:@,•\-–*]/.test(line.replace(/[:\-–—_]+$/, ""))) return null;
+    const clean = line.replace(/[:\-–—_]+$/, "").trim();
+    if (clean.length < 3 || clean.length > 40) return null;
+    if (!EXTRA_SECTION_HEADING_RE.test(clean)) return null;
+    return toTitleCase(clean);
+  };
+
   let current: SectionKey = "header";
+  let currentDynamicTitle: string | null = null;
   for (const line of lines) {
     const nextSection = detectSection(line);
     if (nextSection) {
       current = nextSection;
+      currentDynamicTitle = null;
       continue;
     }
-    buckets[current].push(line);
+    if (current !== "header") {
+      const dynamicTitle = detectDynamicHeading(line);
+      if (dynamicTitle) {
+        currentDynamicTitle = dynamicTitle;
+        if (!dynamicBuckets.has(dynamicTitle)) {
+          dynamicBuckets.set(dynamicTitle, []);
+        }
+        continue;
+      }
+    }
+    if (currentDynamicTitle) {
+      dynamicBuckets.get(currentDynamicTitle)!.push(line);
+    } else {
+      buckets[current].push(line);
+    }
   }
 
   // 1. Header fields
@@ -650,20 +764,115 @@ export function parseResumeText(
     );
   }
 
-  // Extract Languages from Additional Information if not explicitly present
-  if (!doc.languages && buckets.additional.length > 0) {
-    const langIdx = buckets.additional.findIndex((l) => /^languages?\s*:/i.test(l));
-    if (langIdx >= 0) {
-      doc.languages = stripMdLinks(
-        buckets.additional[langIdx].replace(/^languages?\s*:\s*/i, "").trim()
-      );
-      buckets.additional.splice(langIdx, 1);
+  // Extract key-value fields from Additional Information (Languages, Hobbies/Interests, Tools/Skills)
+  if (buckets.additional.length > 0) {
+    const remainingAdditional: string[] = [];
+    for (const line of buckets.additional) {
+      if (!doc.languages && /^languages?\s*:/i.test(line)) {
+        doc.languages = stripMdLinks(
+          line.replace(/^languages?\s*:\s*/i, "").trim()
+        );
+      } else if (/^(hobbies|interests?)\s*:/i.test(line)) {
+        buckets.interests.push(
+          stripMdLinks(line.replace(/^(hobbies|interests?)\s*:\s*/i, "").trim())
+        );
+      } else if (
+        buckets.skills.length === 0 &&
+        /^(skills|tools|tech\s*stack)\s*:/i.test(line)
+      ) {
+        doc.skills = [
+          {
+            id: `sk-${Date.now()}-add`,
+            label: "Tools & Stack",
+            items: stripMdLinks(
+              line.replace(/^(skills|tools|tech\s*stack)\s*:\s*/i, "").trim()
+            ),
+          },
+        ];
+      } else {
+        remainingAdditional.push(line);
+      }
+    }
+    buckets.additional = remainingAdditional;
+  }
+
+  // 8. Structured Projects (doc.projects)
+  if (buckets.projects.length > 0) {
+    const projectList: ResumeProjectItem[] = [];
+    let currentProj: ResumeProjectItem | null = null;
+    const pendingProjDurations: string[] = [];
+
+    const extractLink = (s: string) => {
+      const mdMatch = s.match(/\[([^\]]+)\]\(([^)]+)\)/);
+      if (mdMatch) {
+        return { label: mdMatch[1], url: mdMatch[2] };
+      }
+      const urlMatch = s.match(/https?:\/\/[^\s)]+/i);
+      if (urlMatch) {
+        return { label: "Link", url: urlMatch[0] };
+      }
+      return null;
+    };
+
+    const pushProject = () => {
+      if (!currentProj) return;
+      if (pendingProjDurations.length > 0 && !/\([^)]+\)$/.test(currentProj.name)) {
+        const dur = pendingProjDurations.shift();
+        if (dur) currentProj.name = `${currentProj.name} (${dur})`;
+      }
+      projectList.push(currentProj);
+    };
+
+    for (const line of buckets.projects) {
+      const isBullet = BULLET_PREFIX_RE.test(line);
+      const rawNoBullet = line.replace(BULLET_PREFIX_RE, "").trim();
+      const cleanLine = stripMdLinks(rawNoBullet);
+      if (!cleanLine) continue;
+
+      if (DURATION_ONLY_RE.test(cleanLine) || DATE_RANGE_RE.test(cleanLine)) {
+        if (currentProj && !/\([^)]+\)$/.test(currentProj.name)) {
+          currentProj.name = `${currentProj.name} (${cleanLine})`;
+        } else {
+          pendingProjDurations.push(cleanLine);
+        }
+        continue;
+      }
+
+      const linkFound = extractLink(rawNoBullet);
+      const looksLikeProjectTitle =
+        !isBullet &&
+        !cleanLine.endsWith(".") &&
+        cleanLine.length <= 90 &&
+        (!currentProj || currentProj.description.length > 0);
+
+      if (looksLikeProjectTitle) {
+        pushProject();
+        currentProj = {
+          id: `proj-${Date.now()}-${projectList.length}`,
+          name: cleanLine,
+          description: "",
+          linkLabel: linkFound?.label ?? "",
+          linkUrl: linkFound?.url ?? "",
+        };
+      } else if (currentProj) {
+        if (linkFound && !currentProj.linkUrl) {
+          currentProj.linkLabel = linkFound.label;
+          currentProj.linkUrl = linkFound.url;
+        }
+        currentProj.description = currentProj.description
+          ? `${currentProj.description} · ${cleanLine}`
+          : cleanLine;
+      }
+    }
+    pushProject();
+    if (projectList.length > 0) {
+      doc.projectsHeader = "Projects";
+      doc.projects = projectList;
     }
   }
 
-  // 8. Additional sections (Projects, Awards, Publications, Volunteer, Interests, Additional, References)
+  // 9. Custom & Extra Sections (Awards, Publications, Volunteer, Interests, Additional, References + dynamic headings)
   const extraSections: Array<[SectionKey, string]> = [
-    ["projects", "Projects"],
     ["awards", "Awards & Honors"],
     ["publications", "Publications"],
     ["volunteer", "Volunteer & Leadership"],
@@ -681,6 +890,18 @@ export function parseResumeText(
         id,
         title,
         items: buckets[key].map((l) => l.replace(BULLET_PREFIX_RE, "").trim()),
+      });
+      extraIds.push(id);
+    }
+  }
+
+  for (const [title, items] of dynamicBuckets.entries()) {
+    if (items.length > 0) {
+      const id = `custom-dyn-${customSections.length}-${Date.now()}`;
+      customSections.push({
+        id,
+        title,
+        items: items.map((l) => l.replace(BULLET_PREFIX_RE, "").trim()),
       });
       extraIds.push(id);
     }
