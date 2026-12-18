@@ -297,7 +297,7 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about us\b|job details\s*about company\b|job description\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you'll do\b|must-have\b|good to have\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|posted\s+\d+\s+(?:minutes?|hours?|days?|weeks?|months?)\s+ago\b|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about us\b|about company\b|job details\s*about company\b|job description\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you'll do\b|must-have\b|good to have\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|posted\s+\d+\s+(?:minutes?|hours?|days?|weeks?|months?)\s+ago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills)$/i;
@@ -410,18 +410,25 @@ export async function parseApplicationText(
     }
   }
 
+  const ROLE_TITLE_RE =
+    /\b(designer|engineer|developer|manager|lead|architect|analyst|scientist|director|specialist|consultant|intern|trainee|head|vp|chief|coordinator|executive|associate|strategist|recruiter|accountant|auditor|marketer|writer|editor|officer|supervisor|technician|administrator|tutor|teacher|instructor|nurse|ui\/ux|ux|ui|product|software|frontend|backend|full[- ]?stack|data|devops|qa|sdet)\b/i;
+
   if (!company || !position) {
     const dashHeader = cleanedText.match(
       /^([A-Z][^\n—–]{1,45}?)\s+[—–-]\s+([A-Z][^\n—–]{2,65})$/m
     );
     if (dashHeader) {
-      if (!company) company = dashHeader[1].trim();
-      if (!position) position = dashHeader[2].trim();
+      const left = dashHeader[1].trim();
+      const right = dashHeader[2].trim();
+      if (!ROLE_TITLE_RE.test(left) && ROLE_TITLE_RE.test(right)) {
+        if (!company) company = left;
+        if (!position) position = right;
+      } else if (ROLE_TITLE_RE.test(left)) {
+        // e.g. "Sr. Staff UX/UI Engineer - AI-Powered Design Systems" is one full role title
+        if (!position) position = dashHeader[0].trim();
+      }
     }
   }
-
-  const ROLE_TITLE_RE =
-    /\b(designer|engineer|developer|manager|lead|architect|analyst|scientist|director|specialist|consultant|intern|trainee|head|vp|chief|coordinator|executive|associate|strategist|recruiter|accountant|auditor|marketer|writer|editor|officer|supervisor|technician|administrator|tutor|teacher|instructor|nurse|ui\/ux|ux|ui|product|software|frontend|backend|full[- ]?stack|data|devops|qa|sdet)\b/i;
 
   const SKILL_TAG_RE =
     /^(ux thinking|user research|design systems?|figma\b|case[- ]study\b|prototyping\b|wireframing\b|html\b|css\b|react\b|tailwind\b)/i;

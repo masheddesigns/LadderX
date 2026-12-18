@@ -93,7 +93,7 @@ export function inferJobSource(
   for (const opt of MATCH_ORDER) {
     if (
       opt.keywords.some((kw) => {
-        if (kw.length <= 4 && /^[a-z0-9]+$/i.test(kw)) {
+        if (/^[a-z0-9]+$/i.test(kw)) {
           return new RegExp(`\\b${kw}\\b`, "i").test(combined);
         }
         return combined.includes(kw);
