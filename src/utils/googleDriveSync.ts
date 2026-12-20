@@ -145,13 +145,16 @@ export async function fetchGoogleUserProfile(
 
 async function compressJsonGzip(json: string): Promise<Uint8Array | null> {
   if (typeof CompressionStream === "undefined") return null;
-  const encoded = new TextEncoder().encode(json);
-  const cs = new CompressionStream("gzip");
-  const writer = cs.writable.getWriter();
-  await writer.write(encoded);
-  await writer.close();
-  const buf = await new Response(cs.readable).arrayBuffer();
-  return new Uint8Array(buf);
+  try {
+    const encoded = new TextEncoder().encode(json);
+    const stream = new Blob([encoded])
+      .stream()
+      .pipeThrough(new CompressionStream("gzip"));
+    const buf = await new Response(stream).arrayBuffer();
+    return new Uint8Array(buf);
+  } catch {
+    return null;
+  }
 }
 
 async function decompressIfGzip(buf: ArrayBuffer): Promise<string> {
@@ -160,11 +163,10 @@ async function decompressIfGzip(buf: ArrayBuffer): Promise<string> {
   if (!isGzip || typeof DecompressionStream === "undefined") {
     return new TextDecoder().decode(bytes);
   }
-  const ds = new DecompressionStream("gzip");
-  const writer = ds.writable.getWriter();
-  await writer.write(bytes);
-  await writer.close();
-  const out = await new Response(ds.readable).arrayBuffer();
+  const stream = new Blob([bytes])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"));
+  const out = await new Response(stream).arrayBuffer();
   return new TextDecoder().decode(out);
 }
 
@@ -243,7 +245,7 @@ export async function saveToGoogleDrive(
   const body = new Blob(
     [
       headerPart,
-      gzipped ? new Blob([gzipped.buffer as ArrayBuffer]) : jsonStr,
+      gzipped ? new Blob([gzipped.slice()]) : jsonStr,
       footerPart,
     ],
     { type: `multipart/related; boundary=${boundary}` }

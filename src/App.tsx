@@ -683,17 +683,28 @@ export default function App() {
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    if (file.name.endsWith(".json")) {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".json") || lower.endsWith(".json.gz") || lower.endsWith(".gz")) {
       try {
+        let text = "";
+        if (lower.endsWith(".gz") && typeof DecompressionStream !== "undefined") {
+          const stream = file
+            .stream()
+            .pipeThrough(new DecompressionStream("gzip"));
+          text = await new Response(stream).text();
+        } else {
+          text = await file.text();
+        }
         const data = JSON.parse(text);
         if (Array.isArray(data.applications)) setApplications(data.applications);
         if (Array.isArray(data.resumes)) setResumes(data.resumes);
         if (Array.isArray(data.watchlist)) setWatchlist(data.watchlist);
+        notifyStatusUpdate("Backup", "Restored");
       } catch {
-        // ignore invalid json
+        window.alert("Could not read this backup file. Make sure it is a valid LadderX .json backup.");
       }
     } else {
+      const text = await file.text();
       const imported = importApplicationsCsv(text, resumes);
       if (imported.length > 0) {
         setApplications((prev) => {
@@ -702,17 +713,14 @@ export default function App() {
           );
           return fresh.length > 0 ? [...fresh, ...prev] : prev;
         });
+        notifyStatusUpdate(`${imported.length} CSV rows`, "Imported");
       }
     }
     e.target.value = "";
   };
 
   const handleExportBackup = () => {
-    const payload = JSON.stringify(
-      { applications, resumes, watchlist },
-      null,
-      2
-    );
+    const payload = JSON.stringify({ applications, resumes, watchlist });
     const blob = new Blob([payload], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -720,6 +728,7 @@ export default function App() {
     a.download = `ladderx-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    notifyStatusUpdate("JSON Backup", "Exported");
   };
 
   const handleExportCsv = () => {
