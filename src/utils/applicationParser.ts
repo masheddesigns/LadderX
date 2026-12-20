@@ -228,6 +228,12 @@ export async function parseApplicationText(
       /\b\d+\s+applicants\b/i.test(text))
   ) {
     source = "LinkedIn";
+  } else if (
+    source === "Other" &&
+    ((/\babout the role\b/i.test(text) && /\bwhat you['’]ll (?:do|bring)\b/i.test(text)) ||
+      /\b(shift and schedule|full job description)\b/i.test(text))
+  ) {
+    source = "Indeed";
   }
 
   const lower = text.toLowerCase();
@@ -297,7 +303,7 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about us\b|about company\b|job details\s*about company\b|job description\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you'll do\b|must-have\b|good to have\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|posted\s+\d+\s+(?:minutes?|hours?|days?|weeks?|months?)\s+ago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|job details(?:\s*about company)?\b|job description\b|full job description\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we offer\b|who you are\b|must-have\b|good to have\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|posted\s+\d+\s+(?:minutes?|hours?|days?|weeks?|months?)\s+ago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills)$/i;
@@ -317,9 +323,9 @@ export async function parseApplicationText(
 
   const isOcrGarbage = (line: string) => {
     const letters = (line.match(/[a-zA-Z]/g) ?? []).length;
-    const symbols = (line.match(/[^a-zA-Z0-9\s.,/&()-]/g) ?? []).length;
+    const symbols = (line.match(/[^a-zA-Z0-9\s.,/&():|'-]/g) ?? []).length;
     if (letters < 3) return true;
-    if (/[=~<>\\|]/.test(line)) return true;
+    if (/[=~<>\\]/.test(line)) return true;
     if (symbols > letters * 0.4) return true;
     if (/\b(under \d+ applicants|past \d+ hours|in my network|easy apply)\b/i.test(line)) {
       return true;
@@ -371,13 +377,23 @@ export async function parseApplicationText(
 
   const cleanedText = cleanLines.join("\n");
 
+  const LOCATION_OR_MODE_RE =
+    /^(?:remote|hybrid|on-site|onsite|wfo|wfh|bengaluru|bangalore|chennai|mumbai|delhi|hyderabad|pune|kolkata|noida|gurgaon|gurugram|kochi|trivandrum|thiruvananthapuram|india|usa|uk|uae|dubai|london|new york|san francisco|singapore)$/i;
+
+  const stripRoleModeSuffix = (s: string) =>
+    s.replace(/\s*[:\-–—]\s*(?:wfo|wfh|remote|hybrid|on-site|onsite)\s*$/i, "").trim();
+
   if (!company || !position) {
     const pipeHeader = cleanedText.match(
       /^([A-Z][^\n·|]{2,60})\s*[·|]\s*([A-Z][^\n·|]{1,50})(?:\s*[·|]\s*[^\n]+)?$/m
     );
     if (pipeHeader) {
-      if (!position) position = pipeHeader[1].trim();
-      if (!company) company = pipeHeader[2].trim();
+      const left = stripRoleModeSuffix(pipeHeader[1].trim());
+      const right = pipeHeader[2].trim();
+      if (!position) position = left;
+      if (!company && !LOCATION_OR_MODE_RE.test(right) && !right.includes(",")) {
+        company = right;
+      }
     }
   }
 
@@ -423,6 +439,9 @@ export async function parseApplicationText(
       if (!ROLE_TITLE_RE.test(left) && ROLE_TITLE_RE.test(right)) {
         if (!company) company = left;
         if (!position) position = right;
+      } else if (!ROLE_TITLE_RE.test(left) && (right.includes(",") || LOCATION_OR_MODE_RE.test(right))) {
+        // Indeed format: "India Health Link Pvt Ltd - Guindy, Chennai, Tamil Nadu"
+        if (!company) company = left;
       } else if (ROLE_TITLE_RE.test(left)) {
         // e.g. "Sr. Staff UX/UI Engineer - AI-Powered Design Systems" is one full role title
         if (!position) position = dashHeader[0].trim();
