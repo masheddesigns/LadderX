@@ -303,7 +303,7 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|job details(?:\s*about company)?\b|job description\b|full job description\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we offer\b|who you are\b|must-have\b|good to have\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|posted\s+\d+\s+(?:minutes?|hours?|days?|weeks?|months?)\s+ago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|posted\s+\d+\s+(?:minutes?|hours?|days?|weeks?|months?)\s+ago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills)$/i;
@@ -351,6 +351,7 @@ export async function parseApplicationText(
         l
           .trim()
           .replace(/^client of\s+/i, "")
+          .replace(/\s*[•·]+\s*$/, "")
           .replace(/\b(?:0\s+)?U\s*1\/\s*UX\b/gi, "UI/UX")
           .replace(/\b(?:we(?:'re| are)\s+(?:hir\s*ing|hiring)?|hiring\s*:?)\s+/gi, "")
           .replace(/\s+(?:https?:\/\/|www\.)\S+/gi, "")
@@ -442,6 +443,9 @@ export async function parseApplicationText(
       } else if (!ROLE_TITLE_RE.test(left) && (right.includes(",") || LOCATION_OR_MODE_RE.test(right))) {
         // Indeed format: "India Health Link Pvt Ltd - Guindy, Chennai, Tamil Nadu"
         if (!company) company = left;
+      } else if (ROLE_TITLE_RE.test(left) && LOCATION_OR_MODE_RE.test(right)) {
+        // e.g. "Product Designer - Remote"
+        if (!position) position = left;
       } else if (ROLE_TITLE_RE.test(left)) {
         // e.g. "Sr. Staff UX/UI Engineer - AI-Powered Design Systems" is one full role title
         if (!position) position = dashHeader[0].trim();
@@ -487,14 +491,24 @@ export async function parseApplicationText(
       }
     }
 
-    // Prefer a line that actually looks like a job title, then pair it with its neighbor as company
-    const roleIdx = mergedLines.findIndex(
-      (l) =>
-        ROLE_TITLE_RE.test(l) &&
-        !SKILL_TAG_RE.test(l) &&
-        l.toLowerCase() !== company.toLowerCase() &&
-        !LOCATION_MODE_RE.test(l)
-    );
+    // Prefer a line that actually looks like a job title (or matches already-extracted position), then pair it with its neighbor as company
+    const exactPosIdx = position
+      ? mergedLines.findIndex(
+          (l) =>
+            stripRoleModeSuffix(l).toLowerCase() === position.toLowerCase()
+        )
+      : -1;
+    const roleIdx =
+      exactPosIdx >= 0
+        ? exactPosIdx
+        : mergedLines.findIndex(
+            (l) =>
+              ROLE_TITLE_RE.test(l) &&
+              !SKILL_TAG_RE.test(l) &&
+              l.toLowerCase() !== company.toLowerCase() &&
+              !LOCATION_OR_MODE_RE.test(l) &&
+              !/^\d+\s+to\s+\d+\s+years/i.test(l)
+          );
     if (roleIdx >= 0) {
       if (!position) position = formatPosterCase(mergedLines[roleIdx]);
       if (!company) {
