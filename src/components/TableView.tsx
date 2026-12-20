@@ -89,6 +89,7 @@ export function TableView({
           <option value="ALL">All Tiers</option>
           <option value="Tier 1">Tier 1 Only</option>
           <option value="Tier 2">Tier 2 Only</option>
+          <option value="Tier 3">Tier 3 Only</option>
         </select>
 
         <select

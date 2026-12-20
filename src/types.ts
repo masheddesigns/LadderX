@@ -9,7 +9,7 @@ export type ApplicationStatus =
   | "Rejected"
   | "Ghosted";
 
-export type ApplicationTier = "Tier 1" | "Tier 2";
+export type ApplicationTier = "Tier 1" | "Tier 2" | "Tier 3";
 
 export type ApplicationSource =
   | "LinkedIn"

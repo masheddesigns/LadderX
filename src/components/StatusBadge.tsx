@@ -119,13 +119,15 @@ export function StatusBadge({ status }: { status: ApplicationStatus }) {
 }
 
 export function TierBadge({ tier }: { tier: ApplicationTier }) {
+  const style =
+    tier === "Tier 1"
+      ? "border border-amber-500/35 bg-amber-500/15 text-amber-300"
+      : tier === "Tier 2"
+        ? "border border-sky-500/25 bg-sky-500/10 text-sky-300"
+        : "border border-zinc-600/40 bg-zinc-800/70 text-zinc-400";
   return (
     <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${
-        tier === "Tier 1"
-          ? "border border-amber-500/35 bg-amber-500/15 text-amber-300"
-          : "border border-sky-500/25 bg-sky-500/10 text-sky-300"
-      }`}
+      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${style}`}
     >
       {tier}
     </span>

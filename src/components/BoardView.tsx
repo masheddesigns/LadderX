@@ -44,7 +44,13 @@ export function BoardView({
         return (b.fitScore ?? 0) - (a.fitScore ?? 0);
       }
       if (sortBy === "tier") {
-        if (a.tier !== b.tier) return a.tier === "Tier 1" ? -1 : 1;
+        const tierOrder: Record<string, number> = {
+          "Tier 1": 0,
+          "Tier 2": 1,
+          "Tier 3": 2,
+        };
+        const diff = (tierOrder[a.tier] ?? 9) - (tierOrder[b.tier] ?? 9);
+        if (diff !== 0) return diff;
         return (b.dateApplied || "").localeCompare(a.dateApplied || "");
       }
       if (sortBy === "company") {

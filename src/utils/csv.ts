@@ -106,9 +106,11 @@ export function importApplicationsCsv(
     const rawSource = sourceIdx >= 0 ? cols[sourceIdx] ?? "" : "";
     const isUrlInUrlCol = rawUrl.startsWith("http") || rawUrl.includes(".com");
 
-    const tier: ApplicationTier =
-      tierIdx >= 0 && cols[tierIdx]?.toLowerCase().includes("1")
-        ? "Tier 1"
+    const rawTier = tierIdx >= 0 ? cols[tierIdx]?.toLowerCase() ?? "" : "";
+    const tier: ApplicationTier = rawTier.includes("1")
+      ? "Tier 1"
+      : rawTier.includes("3")
+        ? "Tier 3"
         : "Tier 2";
 
     const rawResumeName = resumeIdx >= 0 ? cols[resumeIdx] ?? "" : "";

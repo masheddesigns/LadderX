@@ -767,7 +767,8 @@ export function ApplicationModal({
                 className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
               >
                 <option value="Tier 1">Tier 1 (High-Fit)</option>
-                <option value="Tier 2">Tier 2 (Quick Apply)</option>
+                <option value="Tier 2">Tier 2 (Moderate Fit)</option>
+                <option value="Tier 3">Tier 3 (Stretch / Long-Shot)</option>
               </select>
             </div>
 

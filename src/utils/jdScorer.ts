@@ -52,11 +52,14 @@ export function analyzeJobDescription(
   else if (rawPct >= 15) fitScore = 2;
   else fitScore = 1;
 
+  const recommendedTier: ApplicationTier =
+    fitScore >= 4 ? "Tier 1" : fitScore === 3 ? "Tier 2" : "Tier 3";
+
   return {
     fitScore,
     recommendedResumeId: bestResume.id,
     recommendedResumeName: bestResume.name,
-    recommendedTier: fitScore >= 4 ? "Tier 1" : "Tier 2",
+    recommendedTier,
     matchedKeywords: bestMatched.slice(0, 10),
     missingKeywords: bestMissing.slice(0, 10),
   };
