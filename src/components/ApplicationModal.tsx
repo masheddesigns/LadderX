@@ -38,11 +38,18 @@ import { analyzeJobDescription, type JdAnalysis } from "../utils/jdScorer";
 import { generateOutreachNote } from "../utils/outreach";
 import { CoverLetterModal } from "./CoverLetterModal";
 
+export interface PasteImportPayload {
+  id: number;
+  text?: string;
+  files?: File[];
+}
+
 interface ApplicationModalProps {
   initial?: JobApplication | null;
   resumes: ResumeDocument[];
   existingApplications?: JobApplication[];
   isNew?: boolean;
+  initialPastePayload?: PasteImportPayload | null;
   onClose: () => void;
   onSave: (app: JobApplication) => void;
   onSaveMany?: (apps: JobApplication[]) => void;
@@ -62,6 +69,7 @@ export function ApplicationModal({
   resumes,
   existingApplications = [],
   isNew = false,
+  initialPastePayload,
   onClose,
   onSave,
   onSaveMany,
@@ -93,6 +101,7 @@ export function ApplicationModal({
   const [coverStudioOpen, setCoverStudioOpen] = useState(false);
   const screenshotInputRef = useRef<HTMLInputElement>(null);
   const bookmarkletRef = useRef<HTMLAnchorElement>(null);
+  const handledPasteIdRef = useRef<number | null>(null);
 
   const origin =
     typeof window !== "undefined"
@@ -137,6 +146,52 @@ export function ApplicationModal({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
+
+  useEffect(() => {
+    if (!initialPastePayload) return;
+    if (handledPasteIdRef.current === initialPastePayload.id) return;
+    handledPasteIdRef.current = initialPastePayload.id;
+    setQuickImportOpen(true);
+    if (initialPastePayload.files && initialPastePayload.files.length > 0) {
+      void handleScanScreenshots(initialPastePayload.files);
+    } else if (initialPastePayload.text?.trim()) {
+      setQuickText(initialPastePayload.text);
+      void handleExtractFromText(initialPastePayload.text);
+    }
+  }, [initialPastePayload]);
+
+  useEffect(() => {
+    const onModalPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files ?? []).filter((f) =>
+        f.type.startsWith("image/")
+      );
+      if (files.length > 0) {
+        e.preventDefault();
+        setQuickImportOpen(true);
+        void handleScanScreenshots(files);
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (isEditable) return;
+
+      const text = e.clipboardData?.getData("text/plain")?.trim();
+      if (text) {
+        e.preventDefault();
+        setQuickImportOpen(true);
+        setQuickText(text);
+        void handleExtractFromText(text);
+      }
+    };
+    window.addEventListener("paste", onModalPaste);
+    return () => window.removeEventListener("paste", onModalPaste);
+  });
 
   const applyParsedFields = (parsed: ParsedApplicationFields) => {
     const filled: string[] = [];

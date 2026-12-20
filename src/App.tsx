@@ -36,7 +36,10 @@ import { TableView } from "./components/TableView";
 import { BoardView } from "./components/BoardView";
 import { WatchlistView } from "./components/WatchlistView";
 import { ResumesView } from "./components/ResumesView";
-import { ApplicationModal } from "./components/ApplicationModal";
+import {
+  ApplicationModal,
+  type PasteImportPayload,
+} from "./components/ApplicationModal";
 import { SupportModal } from "./components/SupportModal";
 import { PrivacyModal } from "./components/PrivacyModal";
 import { TermsModal } from "./components/TermsModal";
@@ -89,6 +92,8 @@ export default function App() {
   const [editing, setEditing] = useState<JobApplication | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isNewDraft, setIsNewDraft] = useState(false);
+  const [globalPastePayload, setGlobalPastePayload] =
+    useState<PasteImportPayload | null>(null);
   const [supportOpen, setSupportOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -108,6 +113,7 @@ export default function App() {
       return false;
     }
   });
+
   const [privacyOpen, setPrivacyOpen] = useState(() => {
     if (typeof window === "undefined") return false;
     return (
@@ -121,6 +127,52 @@ export default function App() {
       window.location.pathname === "/terms" || window.location.hash === "#terms"
     );
   });
+
+  useEffect(() => {
+    const onGlobalPaste = (e: ClipboardEvent) => {
+      if (
+        isCreating ||
+        editing ||
+        supportOpen ||
+        privacyOpen ||
+        termsOpen ||
+        onboardingOpen
+      ) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (isEditable) return;
+
+      const files = Array.from(e.clipboardData?.files ?? []).filter((f) =>
+        f.type.startsWith("image/")
+      );
+      if (files.length > 0) {
+        e.preventDefault();
+        setGlobalPastePayload({ id: Date.now(), files });
+        setEditing(null);
+        setIsNewDraft(false);
+        setIsCreating(true);
+        return;
+      }
+
+      const text = e.clipboardData?.getData("text/plain")?.trim();
+      if (text) {
+        e.preventDefault();
+        setGlobalPastePayload({ id: Date.now(), text });
+        setEditing(null);
+        setIsNewDraft(false);
+        setIsCreating(true);
+      }
+    };
+    window.addEventListener("paste", onGlobalPaste);
+    return () => window.removeEventListener("paste", onGlobalPaste);
+  }, [isCreating, editing, supportOpen, privacyOpen, termsOpen, onboardingOpen]);
   const [googleToken, setGoogleToken] = useState<string>(() =>
     loadStoredGoogleToken()
   );
@@ -1179,6 +1231,7 @@ export default function App() {
             resumes={resumes}
             existingApplications={applications}
             isNew={isCreating || isNewDraft}
+            initialPastePayload={globalPastePayload}
             onSelectExisting={(app) => {
               setIsCreating(false);
               setIsNewDraft(false);
@@ -1218,6 +1271,7 @@ export default function App() {
               setIsCreating(false);
               setIsNewDraft(false);
               setEditing(null);
+              setGlobalPastePayload(null);
             }}
             onSave={handleSave}
             onSaveMany={(apps) => {
