@@ -705,10 +705,6 @@ export async function parseApplicationText(
 
   const dateApplied = extractRelativeDateIso(text);
 
-  if (!applicationUrl && source === "Wellfound") {
-    applicationUrl = "https://wellfound.com/jobs/applications";
-  }
-
   const salaryMatch = text.match(
     /(?:[$£€₹]\s?\d[\d,]*(?:\.\d+)?\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?(?:\s*[-–to]+\s*[$£€₹]?\s?\d[\d,]*(?:\.\d+)?\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?)?(?:\s*(?:LPA|PA|per\s+year|\/yr|\/year|\/month|per\s+month))?(?:\s*[•·]\s*\d+(?:\.\d+)?%\s*[-–]\s*\d+(?:\.\d+)?%)?|\b\d+(?:\.\d+)?\s*[-–to]+\s*\d+(?:\.\d+)?\s*(?:LPA|Lakhs?|Cr|Crores?)\b|\bAED\s*\d[\d,]*(?:\s*[-–to]+\s*\d[\d,]*)?)/i
   );
@@ -970,6 +966,15 @@ export function normalizeApplicationUrlForMatch(rawUrl: string): string {
   }
 }
 
+const GENERIC_BOARD_URLS = new Set([
+  "wellfound.com/jobs",
+  "wellfound.com/jobs/home",
+  "wellfound.com/jobs/applications",
+  "linkedin.com/jobs",
+  "naukri.com",
+  "indeed.com",
+]);
+
 export function findDuplicateApplication(
   candidate: Pick<JobApplication, "id" | "company" | "position" | "applicationUrl">,
   existing: JobApplication[]
@@ -981,11 +986,19 @@ export function findDuplicateApplication(
   for (const app of existing) {
     if (app.id === candidate.id) continue;
     const appUrl = normalizeApplicationUrlForMatch(app.applicationUrl);
-    if (candUrl && appUrl && candUrl === appUrl) {
-      return app;
-    }
     const appCompany = app.company.trim().toLowerCase();
     const appPos = app.position.trim().toLowerCase();
+    const companiesConflict =
+      Boolean(candCompany && appCompany) && candCompany !== appCompany;
+    if (
+      candUrl &&
+      appUrl &&
+      candUrl === appUrl &&
+      !GENERIC_BOARD_URLS.has(candUrl) &&
+      !companiesConflict
+    ) {
+      return app;
+    }
     if (
       candCompany &&
       appCompany === candCompany &&
