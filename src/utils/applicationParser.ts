@@ -226,7 +226,7 @@ export async function parseApplicationText(
   const preferredUrl =
     allUrls.find(
       (u) =>
-        /wellfound\.com\/company\/|linkedin\.com\/jobs\/view\/|naukri\.com\/job-listings|indeed\.com\/viewjob/i.test(
+        /wellfound\.com\/jobs\/applications\/|wellfound\.com\/company\/|linkedin\.com\/jobs\/view\/|naukri\.com\/job-listings|indeed\.com\/viewjob/i.test(
           u
         )
     ) ??
@@ -239,7 +239,7 @@ export async function parseApplicationText(
     allUrls[0] ??
     "";
   const rawFoundUrl = preferredUrl.replace(/[.,;]+$/, "");
-  const applicationUrl = rawFoundUrl
+  let applicationUrl = rawFoundUrl
     ? rawFoundUrl.startsWith("http")
       ? rawFoundUrl
       : `https://${rawFoundUrl}`
@@ -705,8 +705,12 @@ export async function parseApplicationText(
 
   const dateApplied = extractRelativeDateIso(text);
 
+  if (!applicationUrl && source === "Wellfound") {
+    applicationUrl = "https://wellfound.com/jobs/applications";
+  }
+
   const salaryMatch = text.match(
-    /(?:[$£€₹]\s?\d[\d,]*(?:\.\d+)?\s*[kKmM]?(?:\s*[-–to]+\s*[$£€₹]?\s?\d[\d,]*(?:\.\d+)?\s*[kKmM]?)?(?:\s*(?:LPA|PA|per\s+year|\/yr|\/year|\/month|per\s+month))?|\b\d+(?:\.\d+)?\s*[-–to]+\s*\d+(?:\.\d+)?\s*LPA\b|\bAED\s*\d[\d,]*(?:\s*[-–to]+\s*\d[\d,]*)?)/i
+    /(?:[$£€₹]\s?\d[\d,]*(?:\.\d+)?\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?(?:\s*[-–to]+\s*[$£€₹]?\s?\d[\d,]*(?:\.\d+)?\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?)?(?:\s*(?:LPA|PA|per\s+year|\/yr|\/year|\/month|per\s+month))?(?:\s*[•·]\s*\d+(?:\.\d+)?%\s*[-–]\s*\d+(?:\.\d+)?%)?|\b\d+(?:\.\d+)?\s*[-–to]+\s*\d+(?:\.\d+)?\s*(?:LPA|Lakhs?|Cr|Crores?)\b|\bAED\s*\d[\d,]*(?:\s*[-–to]+\s*\d[\d,]*)?)/i
   );
   const salary = salaryMatch ? salaryMatch[0].trim() : undefined;
 
