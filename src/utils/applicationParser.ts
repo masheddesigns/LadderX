@@ -317,7 +317,7 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|application\b|company info\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+\d+\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|application(?:\s*job description.*)?\b|company info\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+\d+\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills)$/i;
@@ -395,7 +395,7 @@ export async function parseApplicationText(
         !/^[$£€₹]\s?\d[\d,.]*[kKmM]?(?:\s*[–-]\s*[$£€₹]?\s?\d[\d,.]*[kKmM]?)?$/i.test(
           l
         ) &&
-        !/\bposted\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/i.test(
+        !/posted\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/i.test(
           l
         ) &&
         !/^(?:[A-Za-z .'-]+\s*\/\s*){1,4}(?:remote|hybrid|on-site|onsite)$/i.test(
@@ -542,14 +542,27 @@ export async function parseApplicationText(
     if (roleIdx >= 0) {
       if (!position) position = formatPosterCase(mergedLines[roleIdx]);
       if (!company) {
+        const prev2 = mergedLines[roleIdx - 2];
         const prev = mergedLines[roleIdx - 1];
         const next = mergedLines[roleIdx + 1];
-        const candidate =
-          prev && !ROLE_TITLE_RE.test(prev)
-            ? prev
-            : next && !ROLE_TITLE_RE.test(next)
+        const isGoodCompany = (c?: string) =>
+          Boolean(
+            c &&
+              !ROLE_TITLE_RE.test(c) &&
+              !/\bis the\b|\bfuture of\b/i.test(c) &&
+              c.length <= 48
+          );
+        const candidate = isGoodCompany(prev)
+          ? prev
+          : isGoodCompany(prev2)
+            ? prev2
+            : isGoodCompany(next)
               ? next
-              : "";
+              : prev && !ROLE_TITLE_RE.test(prev)
+                ? prev
+                : next && !ROLE_TITLE_RE.test(next)
+                  ? next
+                  : "";
         if (candidate) {
           company = formatPosterCase(candidate.split(/[·|,]/)[0].trim());
         }
