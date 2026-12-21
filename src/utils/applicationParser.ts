@@ -327,10 +327,11 @@ export async function parseApplicationText(
   if (companyLine) company = companyLine[1].trim();
 
   const roleLine = text.match(
-    /^(?:role|position|job title|title)\s*[:\-]\s*(.+)$/im
+    /(?:^|\b)(?:role|position|job title|title)\s*[:\-]+\s*(.+?)(?=\s+(?:location|duration|schedule|stipend|salary)\s*[:\-]|$)/im
   );
   if (roleLine) {
     position = roleLine[1]
+      .replace(/^[:\-–—\s]+/, "")
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
       .trim();
   }
@@ -348,7 +349,7 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+\d+\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+\d+\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills)$/i;
@@ -394,7 +395,7 @@ export async function parseApplicationText(
     /wellfound\.com\/company\/([a-z0-9-]+)/i
   );
   if (!company && wellfoundSlugMatch) {
-    company = titleCaseSlug(wellfoundSlugMatch[1]);
+    company = titleCaseSlug(wellfoundSlugMatch[1].replace(/-\d+$/, ""));
   }
 
   const cleanLines = stripMetadataLabelValuePairs(unwrappedText.split("\n"))
@@ -580,20 +581,31 @@ export async function parseApplicationText(
           Boolean(
             c &&
               !ROLE_TITLE_RE.test(c) &&
-              !/\bis the\b|\bfuture of\b/i.test(c) &&
+              !/\b(is the|future of|platform|marketplace|solution|solutions|agency|studio|network|ecosystem|software|app for|tools? for)\b/i.test(
+                c
+              ) &&
               c.length <= 48
           );
-        const candidate = isGoodCompany(prev)
-          ? prev
-          : isGoodCompany(prev2)
+        // If Wellfound header has "CompanyName \n Tagline \n Product Designer", prefer the 1-2 word name above the tagline
+        const candidate =
+          prev2 &&
+          isGoodCompany(prev2) &&
+          prev &&
+          /\b(platform|marketplace|saas|ai-powered|productivity|collaboration)\b/i.test(
+            prev
+          )
             ? prev2
-            : isGoodCompany(next)
-              ? next
-              : prev && !ROLE_TITLE_RE.test(prev)
-                ? prev
-                : next && !ROLE_TITLE_RE.test(next)
+            : isGoodCompany(prev)
+              ? prev
+              : isGoodCompany(prev2)
+                ? prev2
+                : isGoodCompany(next)
                   ? next
-                  : "";
+                  : prev && !ROLE_TITLE_RE.test(prev)
+                    ? prev
+                    : next && !ROLE_TITLE_RE.test(next)
+                      ? next
+                      : "";
         if (candidate) {
           company = formatPosterCase(candidate.split(/[·|,]/)[0].trim());
         }
