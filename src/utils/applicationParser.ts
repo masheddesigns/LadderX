@@ -194,16 +194,47 @@ export async function parseApplicationText(
   const text = rawText.replace(/\r/g, "").trim();
   if (!text) return {};
 
-  // Strip markdown image tags like ![Google](https://.../logo_google.svg) before URL/source extraction
-  const textWithoutImages = text.replace(/!\[[^\]]*\]\([^)]+\)/g, "");
+  // Extract structured JSON-LD JobPosting hints if present (e.g. Wellfound full-page copy), then strip raw JSON-LD blob
+  let jsonLdCompany = "";
+  let jsonLdTitle = "";
+  const jsonLdMatch = text.match(/json\s*(\{"@context"[\s\S]*?\})\s*(?:\n|$)/i);
+  if (jsonLdMatch) {
+    try {
+      const parsedLd = JSON.parse(jsonLdMatch[1]) as {
+        "@graph"?: Array<Record<string, unknown>>;
+      };
+      const graph = Array.isArray(parsedLd["@graph"]) ? parsedLd["@graph"] : [];
+      const jobNode = graph.find((n) => n["@type"] === "JobPosting");
+      const orgNode = graph.find((n) => n["@type"] === "Organization");
+      if (jobNode && typeof jobNode.title === "string") {
+        jsonLdTitle = jobNode.title.trim();
+      }
+      if (orgNode && typeof orgNode.name === "string") {
+        jsonLdCompany = orgNode.name.trim();
+      }
+    } catch {
+      // ignore malformed JSON-LD
+    }
+  }
+
+  // Strip markdown image tags and raw JSON-LD blobs before URL/source extraction
+  const textWithoutImages = text
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
+    .replace(/^json\s*\{"@context"[\s\S]*?$/gim, "");
   const allUrls =
     textWithoutImages.match(/(?:https?:\/\/|www\.)[^\s)>\]"']+/gi) ?? [];
   const preferredUrl =
     allUrls.find(
       (u) =>
-        !/ambitionbox\.com|glassdoor\.com\/Reviews|\.(?:svg|png|jpe?g|gif|webp)(?:\?|$)/i.test(
+        /wellfound\.com\/company\/|linkedin\.com\/jobs\/view\/|naukri\.com\/job-listings|indeed\.com\/viewjob/i.test(
           u
         )
+    ) ??
+    allUrls.find(
+      (u) =>
+        !/ambitionbox\.com|glassdoor\.com\/Reviews|\.(?:svg|png|jpe?g|gif|webp)(?:\?|$)/i.test(
+          u
+        ) && !/^https?:\/\/wellfound\.com\/(?:jobs(?:\/(?:home|applications|messages))?|profile)/i.test(u)
     ) ??
     allUrls[0] ??
     "";
@@ -281,8 +312,8 @@ export async function parseApplicationText(
     status = "Rejected";
   }
 
-  let company = "";
-  let position = "";
+  let company = jsonLdCompany;
+  let position = jsonLdTitle;
   let contactPerson = "";
 
   const logoCompany = text.match(/^company logo for,?\s*(.+?)\.?$/im);
@@ -317,7 +348,7 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|application(?:\s*job description.*)?\b|company info\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+\d+\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+\d+\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills)$/i;
