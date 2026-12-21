@@ -424,7 +424,7 @@ export async function parseApplicationText(
         !/^[A-Za-z .'-]+,\s*[A-Za-z .'-]+(?:\s*\((?:on-site|hybrid|remote)\))?$/i.test(
           l
         ) &&
-        !/^[$£€₹]\s?\d[\d,.]*[kKmM]?(?:\s*[–-]\s*[$£€₹]?\s?\d[\d,.]*[kKmM]?)?$/i.test(
+        !/^[$£€₹]\s?\d[\d,.]*[kKmMLl]?(?:\s*[–-]\s*[$£€₹]?\s?\d[\d,.]*[kKmMLl]?)?(?:\s*[•·]\s*no equity)?$/i.test(
           l
         ) &&
         !/posted\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d/i.test(
@@ -433,9 +433,10 @@ export async function parseApplicationText(
         !/^(?:[A-Za-z .'-]+\s*\/\s*){1,4}(?:remote|hybrid|on-site|onsite)$/i.test(
           l
         ) &&
-        !/^(location|salary|compensation|pay|experience|posted|job type|employment type|department|team)\s*[:\-]/i.test(
+        !/^(location|salary|compensation|pay|experience|posted|job type|employment type|department|team|industry|tool expertise|skills|duration|schedule|stipend)\s*[:\-]/i.test(
           l
-        )
+        ) &&
+        !/\b(?:experience|industry|tool expertise)\s*:/i.test(l)
     );
 
   const cleanedText = cleanLines.join("\n");
@@ -453,9 +454,12 @@ export async function parseApplicationText(
     if (pipeHeader) {
       const left = stripRoleModeSuffix(pipeHeader[1].trim());
       const right = pipeHeader[2].trim();
-      if (!position) position = left;
-      if (!company && !LOCATION_OR_MODE_RE.test(right) && !right.includes(",")) {
-        company = right;
+      const isMeta = /^(industry|location|experience|skills|department|role)\s*:/i.test(left);
+      if (!isMeta) {
+        if (!position) position = left;
+        if (!company && !LOCATION_OR_MODE_RE.test(right) && !right.includes(",")) {
+          company = right;
+        }
       }
     }
   }
@@ -508,6 +512,15 @@ export async function parseApplicationText(
       } else if (ROLE_TITLE_RE.test(left) && LOCATION_OR_MODE_RE.test(right)) {
         // e.g. "Product Designer - Remote"
         if (!position) position = left;
+      } else if (
+        ROLE_TITLE_RE.test(left) &&
+        !ROLE_TITLE_RE.test(right) &&
+        !dashHeader[0].includes("AI-Powered") &&
+        right.split(/\s+/).length <= 3
+      ) {
+        // e.g. "UX Designer – DharmikVibes"
+        if (!position) position = left;
+        if (!company) company = right;
       } else if (ROLE_TITLE_RE.test(left)) {
         // e.g. "Sr. Staff UX/UI Engineer - AI-Powered Design Systems" is one full role title
         if (!position) position = dashHeader[0].trim();
@@ -581,7 +594,7 @@ export async function parseApplicationText(
           Boolean(
             c &&
               !ROLE_TITLE_RE.test(c) &&
-              !/\b(is the|future of|platform|marketplace|solution|solutions|agency|studio|network|ecosystem|software|app for|tools? for)\b/i.test(
+              !/\b(is the|future of|infrastructure for|platform|marketplace|solution|solutions|agency|studio|network|ecosystem|software|app for|tools? for|economy)\b/i.test(
                 c
               ) &&
               c.length <= 48
@@ -591,7 +604,7 @@ export async function parseApplicationText(
           prev2 &&
           isGoodCompany(prev2) &&
           prev &&
-          /\b(platform|marketplace|saas|ai-powered|productivity|collaboration)\b/i.test(
+          /\b(platform|marketplace|saas|ai-powered|productivity|collaboration|infrastructure|economy)\b/i.test(
             prev
           )
             ? prev2
