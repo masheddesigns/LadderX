@@ -395,7 +395,7 @@ export async function parseApplicationText(
         !/^[$£€₹]\s?\d[\d,.]*[kKmM]?(?:\s*[–-]\s*[$£€₹]?\s?\d[\d,.]*[kKmM]?)?$/i.test(
           l
         ) &&
-        !/posted\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/i.test(
+        !/posted\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d/i.test(
           l
         ) &&
         !/^(?:[A-Za-z .'-]+\s*\/\s*){1,4}(?:remote|hybrid|on-site|onsite)$/i.test(
