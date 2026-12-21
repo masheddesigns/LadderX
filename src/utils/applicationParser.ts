@@ -194,12 +194,19 @@ export async function parseApplicationText(
   const text = rawText.replace(/\r/g, "").trim();
   if (!text) return {};
 
-  const allUrls = text.match(/(?:https?:\/\/|www\.)[^\s)>\]"']+/gi) ?? [];
+  // Strip markdown image tags like ![Google](https://.../logo_google.svg) before URL/source extraction
+  const textWithoutImages = text.replace(/!\[[^\]]*\]\([^)]+\)/g, "");
+  const allUrls =
+    textWithoutImages.match(/(?:https?:\/\/|www\.)[^\s)>\]"']+/gi) ?? [];
   const preferredUrl =
     allUrls.find(
       (u) =>
-        !/ambitionbox\.com|glassdoor\.com\/Reviews/i.test(u)
-    ) ?? allUrls[0] ?? "";
+        !/ambitionbox\.com|glassdoor\.com\/Reviews|\.(?:svg|png|jpe?g|gif|webp)(?:\?|$)/i.test(
+          u
+        )
+    ) ??
+    allUrls[0] ??
+    "";
   const rawFoundUrl = preferredUrl.replace(/[.,;]+$/, "");
   const applicationUrl = rawFoundUrl
     ? rawFoundUrl.startsWith("http")
@@ -207,12 +214,12 @@ export async function parseApplicationText(
       : `https://${rawFoundUrl}`
     : "";
 
-  const emailMatch = text.match(
+  const emailMatch = textWithoutImages.match(
     /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
   );
   const contactEmail = emailMatch ? emailMatch[0] : "";
 
-  let source = inferJobSource(text, applicationUrl);
+  let source = inferJobSource(textWithoutImages, applicationUrl);
   if (
     source === "Other" &&
     (/prep for this interview|application sent \d+|recruiter last active|keyskills|what may work|must have key skills|other key skills|job details\s*about company|role category/i.test(
@@ -230,10 +237,17 @@ export async function parseApplicationText(
     source = "LinkedIn";
   } else if (
     source === "Other" &&
-    ((/\babout the role\b/i.test(text) && /\bwhat you['’]ll (?:do|bring)\b/i.test(text)) ||
-      /\b(shift and schedule|full job description)\b/i.test(text))
+    ((/\babout the role\b/i.test(textWithoutImages) &&
+      /\bwhat you['’]ll (?:do|bring)\b/i.test(textWithoutImages)) ||
+      /\b(shift and schedule|full job description)\b/i.test(textWithoutImages))
   ) {
     source = "Indeed";
+  } else if (
+    source === "Other" &&
+    /\bcompany info\b/i.test(textWithoutImages) &&
+    /\bapplication\b/i.test(textWithoutImages)
+  ) {
+    source = "Wellfound";
   }
 
   const lower = text.toLowerCase();
@@ -303,7 +317,7 @@ export async function parseApplicationText(
   if (contactLine) contactPerson = contactLine[1].trim();
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|posted\s+\d+\s+(?:minutes?|hours?|days?|weeks?|months?)\s+ago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|application\b|company info\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+\d+\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills)$/i;
@@ -340,10 +354,17 @@ export async function parseApplicationText(
       .trim();
 
   // Unwrap markdown links like [IMS Learning Resources](https://...) and strip rating suffixes like "3.6 155 Reviews"
-  const unwrappedText = text
+  const unwrappedText = textWithoutImages
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1 ")
     .replace(/\b\d\.\d\s*\d*\s*reviews?\b/gi, "")
     .replace(/\b\d{4,}\s*reviews?\b/gi, "");
+
+  const wellfoundSlugMatch = applicationUrl.match(
+    /wellfound\.com\/company\/([a-z0-9-]+)/i
+  );
+  if (!company && wellfoundSlugMatch) {
+    company = titleCaseSlug(wellfoundSlugMatch[1]);
+  }
 
   const cleanLines = stripMetadataLabelValuePairs(unwrappedText.split("\n"))
     .map((l) =>
@@ -369,6 +390,15 @@ export async function parseApplicationText(
         !/·\s*\d+\s*(?:minutes?|hours?|days?|weeks?|months?)\s+ago/i.test(l) &&
         !/\bover \d+ applicants\b/i.test(l) &&
         !/^[A-Za-z .'-]+,\s*[A-Za-z .'-]+(?:\s*\((?:on-site|hybrid|remote)\))?$/i.test(
+          l
+        ) &&
+        !/^[$£€₹]\s?\d[\d,.]*[kKmM]?(?:\s*[–-]\s*[$£€₹]?\s?\d[\d,.]*[kKmM]?)?$/i.test(
+          l
+        ) &&
+        !/\bposted\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/i.test(
+          l
+        ) &&
+        !/^(?:[A-Za-z .'-]+\s*\/\s*){1,4}(?:remote|hybrid|on-site|onsite)$/i.test(
           l
         ) &&
         !/^(location|salary|compensation|pay|experience|posted|job type|employment type|department|team)\s*[:\-]/i.test(
