@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   ArrowUpRight,
   Award,
   Briefcase,
@@ -13,8 +15,10 @@ import {
   Compass,
   FileText,
   Flame,
+  LayoutGrid,
   Pencil,
   Plus,
+  RotateCcw,
   Sparkles,
   Target,
   TrendingUp,
@@ -31,7 +35,43 @@ import {
   buildCareerLadderInsight,
   buildUserProfileSummary,
 } from "../utils/careerLadder";
-import { ResumeBadge, STATUS_THEME, StatusBadge } from "./StatusBadge";
+import {
+  ResumeBadge,
+  STATUS_THEME,
+  StatusBadge,
+  TierBadge,
+} from "./StatusBadge";
+
+type DashboardSectionId =
+  | "digest"
+  | "today"
+  | "kpis"
+  | "queues"
+  | "analytics"
+  | "career"
+  | "profile";
+
+const DEFAULT_DASHBOARD_ORDER: DashboardSectionId[] = [
+  "digest",
+  "today",
+  "kpis",
+  "queues",
+  "analytics",
+  "career",
+  "profile",
+];
+
+const DASHBOARD_SECTION_LABELS: Record<DashboardSectionId, string> = {
+  digest: "Job Search Digest & Streak",
+  today: "Today's Applications",
+  kpis: "KPI Summary",
+  queues: "Action Queue & Tier 1 Pipeline",
+  analytics: "Resume, Channel & Stage Analytics",
+  career: "Career Ladder & Income Growth",
+  profile: "Candidate Profile & Audit",
+};
+
+const DASHBOARD_ORDER_KEY = "ladderx_dashboard_order";
 
 interface DashboardViewProps {
   applications: JobApplication[];
@@ -94,6 +134,41 @@ export function DashboardView({
   });
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState(String(dailyGoal));
+  const [rearranging, setRearranging] = useState(false);
+  const [sectionOrder, setSectionOrder] = useState<DashboardSectionId[]>(() => {
+    try {
+      const raw = localStorage.getItem(DASHBOARD_ORDER_KEY);
+      if (!raw) return DEFAULT_DASHBOARD_ORDER;
+      const parsed = JSON.parse(raw) as DashboardSectionId[];
+      const valid = parsed.filter((id) =>
+        DEFAULT_DASHBOARD_ORDER.includes(id)
+      );
+      const missing = DEFAULT_DASHBOARD_ORDER.filter(
+        (id) => !valid.includes(id)
+      );
+      return [...valid, ...missing];
+    } catch {
+      return DEFAULT_DASHBOARD_ORDER;
+    }
+  });
+
+  const saveSectionOrder = (next: DashboardSectionId[]) => {
+    setSectionOrder(next);
+    try {
+      localStorage.setItem(DASHBOARD_ORDER_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const moveSection = (id: DashboardSectionId, dir: -1 | 1) => {
+    const idx = sectionOrder.indexOf(id);
+    const nextIdx = idx + dir;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= sectionOrder.length) return;
+    const copy = [...sectionOrder];
+    [copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]];
+    saveSectionOrder(copy);
+  };
 
   const career = buildCareerLadderInsight(resumes, applications, targetRole);
   const profile = buildUserProfileSummary(resumes, applications, targetRole);
@@ -287,7 +362,8 @@ export function DashboardView({
     .sort();
   const earliestDate = customStartDate || validDates[0] || today;
   const daysSearching = Math.max(1, daysBetween(earliestDate) + 1);
-  const appliedToday = submittedApps.filter((a) => a.dateApplied === today).length;
+  const todayAppsList = submittedApps.filter((a) => a.dateApplied === today);
+  const appliedToday = todayAppsList.length;
   const appliedThisWeek = submittedApps.filter(
     (a) => daysBetween(a.dateApplied) <= 6
   ).length;
@@ -318,9 +394,7 @@ export function DashboardView({
           ? "Daily goal hit! Great consistency today"
           : `${Math.max(0, dailyGoal - appliedToday)} more today to hit your ${dailyGoal}/day target`;
 
-  return (
-    <div className="space-y-6">
-      {/* Daily Job Search Digest */}
+  const digestSection = (
       <motion.section
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -454,8 +528,90 @@ export function DashboardView({
           </div>
         </div>
       </motion.section>
+  );
 
-      {/* KPI Cards */}
+  const todaySection = (
+      <section
+        id="dashboard-today-apps"
+        className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5"
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Flame className="h-4 w-4 text-orange-400" />
+            <h2 className="text-sm font-semibold text-zinc-100">
+              Today&apos;s Applications
+            </h2>
+            <span className="rounded-full border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[11px] font-medium text-zinc-300">
+              {todayAppsList.length} logged today
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onNewApplication}
+            className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700"
+          >
+            <Plus className="h-3 w-3" />
+            Log App
+          </button>
+        </div>
+
+        {todayAppsList.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-zinc-800 bg-zinc-950/50 p-4 text-center text-xs text-zinc-400">
+            No applications logged yet for {today}. Hit{" "}
+            <button
+              type="button"
+              onClick={onNewApplication}
+              className="font-medium text-indigo-400 hover:underline"
+            >
+              + New Application
+            </button>{" "}
+            or press <kbd className="rounded border border-zinc-700 px-1 py-0.5 text-[10px]">⌘V</kbd> anywhere to paste a job!
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {todayAppsList.map((app) => (
+              <div
+                key={app.id}
+                onClick={() => onSelect(app)}
+                className="flex cursor-pointer items-center justify-between gap-2.5 rounded-lg border border-zinc-800/90 bg-zinc-950/70 p-3 transition hover:border-zinc-700"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate text-xs font-semibold text-zinc-100">
+                      {app.company}
+                    </span>
+                    <StatusBadge status={app.status} />
+                    <TierBadge tier={app.tier} />
+                  </div>
+                  <p className="mt-1 truncate text-[11px] text-zinc-400">
+                    {app.position}
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-500">
+                    <ResumeBadge name={app.resumeName} />
+                    <span>· {app.source}</span>
+                    {app.salary && <span>· {app.salary}</span>}
+                  </div>
+                </div>
+                {app.applicationUrl && (
+                  <a
+                    href={app.applicationUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-300 hover:border-zinc-700"
+                    title="Open job link"
+                  >
+                    <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+  );
+
+  const kpisSection = (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
@@ -534,8 +690,9 @@ export function DashboardView({
           </p>
         </motion.div>
       </div>
+  );
 
-      {/* Action Row */}
+  const queuesSection = (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
           <div className="mb-4 flex items-center justify-between">
@@ -650,8 +807,9 @@ export function DashboardView({
           </div>
         </section>
       </div>
+  );
 
-      {/* Analytics Row */}
+  const analyticsSection = (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
           <h2 className="text-sm font-semibold text-zinc-100">
@@ -747,8 +905,9 @@ export function DashboardView({
           </div>
         </section>
       </div>
+  );
 
-      {/* Career Ladder & Income Growth */}
+  const careerSection = (
       <section className="rounded-xl border border-indigo-500/25 bg-gradient-to-br from-zinc-900/90 via-zinc-900/70 to-indigo-950/30 p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
@@ -998,8 +1157,9 @@ export function DashboardView({
           ))}
         </div>
       </section>
+  );
 
-      {/* Candidate Profile & Workspace Audit */}
+  const profileSection = (
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -1062,6 +1222,95 @@ export function DashboardView({
           ))}
         </div>
       </section>
+  );
+
+  const sections: Record<DashboardSectionId, ReactNode> = {
+    digest: digestSection,
+    today: todaySection,
+    kpis: kpisSection,
+    queues: queuesSection,
+    analytics: analyticsSection,
+    career: careerSection,
+    profile: profileSection,
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs text-zinc-400">
+          <span>
+            {rearranging
+              ? "Use ↑ / ↓ to rearrange your Dashboard cards"
+              : `Day ${daysSearching} · ${streak}d streak · ${appliedToday} applied today`}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          {rearranging && (
+            <button
+              type="button"
+              onClick={() => saveSectionOrder(DEFAULT_DASHBOARD_ORDER)}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-700"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Reset
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setRearranging((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+              rearranging
+                ? "border-indigo-500/50 bg-indigo-500/15 text-indigo-300"
+                : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700"
+            }`}
+          >
+            <LayoutGrid className="h-3 w-3" />
+            {rearranging ? "Done" : "Rearrange Cards"}
+          </button>
+        </div>
+      </div>
+
+      {sectionOrder.map((id, idx) => (
+        <div
+          key={id}
+          className={
+            rearranging
+              ? "rounded-2xl border border-dashed border-indigo-500/40 bg-zinc-950/30 p-2.5"
+              : ""
+          }
+        >
+          {rearranging && (
+            <div className="mb-2 flex items-center justify-between px-1 text-[11px]">
+              <span className="font-medium text-indigo-300">
+                {idx + 1}. {DASHBOARD_SECTION_LABELS[id]}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => moveSection(id, -1)}
+                  className="inline-flex items-center gap-0.5 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-zinc-200 hover:bg-zinc-800 disabled:opacity-35"
+                  title="Move card up"
+                >
+                  <ArrowUp className="h-3 w-3" />
+                  Up
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === sectionOrder.length - 1}
+                  onClick={() => moveSection(id, 1)}
+                  className="inline-flex items-center gap-0.5 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-zinc-200 hover:bg-zinc-800 disabled:opacity-35"
+                  title="Move card down"
+                >
+                  <ArrowDown className="h-3 w-3" />
+                  Down
+                </button>
+              </div>
+            </div>
+          )}
+          {sections[id]}
+        </div>
+      ))}
     </div>
   );
 }

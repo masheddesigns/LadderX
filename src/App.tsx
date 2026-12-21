@@ -909,14 +909,14 @@ export default function App() {
             [
               { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
               {
-                id: "resumes",
-                label: `Resumes (${resumes.length})`,
-                icon: FileText,
-              },
-              {
                 id: "table",
                 label: `Applications (${applications.length})`,
                 icon: Table2,
+              },
+              {
+                id: "resumes",
+                label: `Resumes (${resumes.length})`,
+                icon: FileText,
               },
               { id: "board", label: "Board", icon: Kanban },
               {
@@ -1126,8 +1126,8 @@ export default function App() {
         {(
           [
             { id: "dashboard", label: "Home", Icon: LayoutDashboard },
-            { id: "resumes", label: "Resumes", Icon: FileText },
             { id: "table", label: "Apps", Icon: Table2 },
+            { id: "resumes", label: "Resumes", Icon: FileText },
             { id: "board", label: "Board", Icon: Kanban },
             { id: "watchlist", label: "Targets", Icon: Building2 },
           ] as const
