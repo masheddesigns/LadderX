@@ -709,7 +709,9 @@ export async function parseMultipleApplications(
       rawIdx >= 0 ? rawLines.slice(rawIdx, rawIdx + 5).join(" ") : "";
     const cardDate = extractRelativeDateIso(nearbyChunk) ?? single.dateApplied;
     const cardApplied =
-      /application sent/i.test(nearbyChunk) || isNaukriAppliedList;
+      /application sent|\bapplied\b/i.test(nearbyChunk) ||
+      isNaukriAppliedList ||
+      /\bapplied\b/i.test(text);
 
     items.push({
       company,
