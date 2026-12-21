@@ -398,6 +398,41 @@ export async function parseApplicationText(
     company = titleCaseSlug(wellfoundSlugMatch[1].replace(/-\d+$/, ""));
   }
 
+  // Wellfound job header structure:
+  //   CompanyName -> Tagline -> Applied X ago -> Application / Job description / Company info -> Position
+  if (source === "Wellfound" || /\bcompany info\b/i.test(unwrappedText)) {
+    const rawNonEmpty = unwrappedText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const companyInfoIdx = rawNonEmpty.findIndex((l) =>
+      /\bcompany info\b/i.test(l)
+    );
+    if (companyInfoIdx >= 0) {
+      if (!position && rawNonEmpty[companyInfoIdx + 1]) {
+        position = rawNonEmpty[companyInfoIdx + 1].trim();
+      }
+      if (!company) {
+        const appliedIdx = rawNonEmpty
+          .slice(0, companyInfoIdx)
+          .findIndex((l) => /\bapplied\s+\d+\s+\w+\s+ago\b/i.test(l));
+        const headSlice =
+          appliedIdx > 0
+            ? rawNonEmpty.slice(0, appliedIdx)
+            : rawNonEmpty.slice(0, companyInfoIdx);
+        const firstReal = headSlice.find(
+          (l) =>
+            l.length >= 2 &&
+            l.length <= 50 &&
+            !/^(ready to interview|home|profile|jobs|applied|messages|applications|ongoing|archived|job applications)/i.test(
+              l
+            )
+        );
+        if (firstReal) company = firstReal;
+      }
+    }
+  }
+
   const cleanLines = stripMetadataLabelValuePairs(unwrappedText.split("\n"))
     .map((l) =>
       stripOcrPrefix(
