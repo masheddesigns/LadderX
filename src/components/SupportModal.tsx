@@ -30,11 +30,21 @@ interface SupportModalProps {
     watchlist: number;
   };
   user: GoogleUserProfile | null;
+  isTokenValid: boolean;
+  cloudBackupInfo: {
+    applications: number;
+    resumes: number;
+    watchlist: number;
+    updatedAt: string;
+    inSync: boolean;
+  } | null;
   syncStatus: "idle" | "syncing" | "synced" | "error";
   lastSyncedAt: string;
   syncError: string;
   onSignIn: () => void;
   onSyncNow: () => void;
+  onForcePull: () => void;
+  onHardRefresh: () => void;
   onSignOut: () => void;
   onImportBackup: () => void;
   onExportBackup: () => void;
@@ -57,11 +67,15 @@ const DEFAULT_VERSION = `v${pkg.version}`;
 export function SupportModal({
   counts,
   user,
+  isTokenValid,
+  cloudBackupInfo,
   syncStatus,
   lastSyncedAt,
   syncError,
   onSignIn,
   onSyncNow,
+  onForcePull,
+  onHardRefresh,
   onSignOut,
   onImportBackup,
   onExportBackup,
@@ -239,22 +253,65 @@ export function SupportModal({
                     </div>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-                  {syncStatus === "syncing"
-                    ? "Syncing..."
-                    : syncStatus === "error"
-                      ? "Sync issue"
-                      : "Drive Connected"}
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                    !isTokenValid
+                      ? "bg-amber-500/15 text-amber-300"
+                      : syncStatus === "syncing"
+                        ? "bg-indigo-500/15 text-indigo-300"
+                        : syncStatus === "error"
+                          ? "bg-rose-500/15 text-rose-300"
+                          : "bg-emerald-500/15 text-emerald-300"
+                  }`}
+                >
+                  {!isTokenValid
+                    ? "Reconnect needed"
+                    : syncStatus === "syncing"
+                      ? "Checking..."
+                      : syncStatus === "error"
+                        ? "Sync issue"
+                        : cloudBackupInfo?.inSync
+                          ? "Up to date"
+                          : "Drive Connected"}
                 </span>
               </div>
+              {cloudBackupInfo && (
+                <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2.5 py-2 text-[11px] text-zinc-300">
+                  <span>
+                    Drive:{" "}
+                    <strong>{cloudBackupInfo.resumes}</strong> resumes ·{" "}
+                    <strong>{cloudBackupInfo.applications}</strong> apps ·{" "}
+                    <strong>{cloudBackupInfo.watchlist}</strong> targets
+                    {cloudBackupInfo.updatedAt
+                      ? ` (${new Date(cloudBackupInfo.updatedAt).toLocaleString([], {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })})`
+                      : ""}
+                  </span>
+                  <span
+                    className={`font-medium ${
+                      cloudBackupInfo.inSync
+                        ? "text-emerald-400"
+                        : "text-amber-300"
+                    }`}
+                  >
+                    {cloudBackupInfo.inSync ? "Matches device" : "Differs"}
+                  </span>
+                </div>
+              )}
               {syncError && (
                 <p className="text-[11px] text-rose-300">{syncError}</p>
               )}
-              <div className="flex items-center justify-between gap-2 border-t border-zinc-800 pt-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 pt-2.5">
                 <span className="text-[11px] text-zinc-500">
                   {lastSyncedAt
-                    ? `Last synced: ${lastSyncedAt}`
-                    : "Auto-syncs to Google Drive"}
+                    ? `Checked: ${lastSyncedAt}`
+                    : !isTokenValid
+                      ? "Tap Check & Sync to reconnect"
+                      : "Auto-syncs to Google Drive"}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -262,11 +319,22 @@ export function SupportModal({
                     onClick={onSyncNow}
                     disabled={syncStatus === "syncing"}
                     className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"
+                    title="Check Drive for newer backup or upload local changes"
                   >
                     <RefreshCw
                       className={`h-3 w-3 ${syncStatus === "syncing" ? "animate-spin" : ""}`}
                     />
-                    Sync Now
+                    Check &amp; Sync
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onForcePull}
+                    disabled={syncStatus === "syncing"}
+                    className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-50"
+                    title="Download and load the latest backup from Google Drive onto this device"
+                  >
+                    <Download className="h-3 w-3" />
+                    Pull Latest
                   </button>
                   <button
                     type="button"
@@ -359,6 +427,20 @@ export function SupportModal({
             >
               <Download className="h-3.5 w-3.5" />
               Export Backup
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-2.5 text-[11px]">
+            <span className="text-zinc-400">
+              Stuck on an older cached version?
+            </span>
+            <button
+              type="button"
+              onClick={onHardRefresh}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700"
+              title="Clear PWA cache and reload the latest version of LadderX"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Hard Refresh App
             </button>
           </div>
         </div>

@@ -189,6 +189,13 @@ export default function App() {
   >("idle");
   const [lastSyncedAt, setLastSyncedAt] = useState("");
   const [syncError, setSyncError] = useState("");
+  const [cloudBackupInfo, setCloudBackupInfo] = useState<{
+    applications: number;
+    resumes: number;
+    watchlist: number;
+    updatedAt: string;
+    inSync: boolean;
+  } | null>(null);
   const [sharedResume, setSharedResume] = useState<ResumeDocument | null>(null);
   const [autoExpireDays, setAutoExpireDays] = useState<number>(() => {
     try {
@@ -376,9 +383,77 @@ export default function App() {
       }
       setSyncStatus("synced");
       setLastSyncedAt(formatSyncTime());
+      setCloudBackupInfo({
+        applications: current.applications.length,
+        resumes: current.resumes.length,
+        watchlist: current.watchlist.length,
+        updatedAt: nowIso,
+        inSync: true,
+      });
     } catch (err) {
       handleDriveError(err, "Sync failed");
     }
+  };
+
+  const handleForcePullFromDrive = async () => {
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    setSyncStatus("syncing");
+    setSyncError("");
+    try {
+      let token = googleTokenRef.current;
+      if (!token) {
+        token = await requestGoogleAccessToken(
+          googleUser ? "" : "consent",
+          googleUser?.email
+        );
+        const profile = await fetchGoogleUserProfile(token);
+        setGoogleToken(token);
+        setGoogleUser(profile);
+        localStorage.setItem("ladderx_google_user", JSON.stringify(profile));
+      }
+      const cloud = await loadFromGoogleDrive(token);
+      if (!cloud) {
+        setSyncError("No backup found in Google Drive yet.");
+        setSyncStatus("error");
+        return;
+      }
+      const cloudApps = Array.isArray(cloud.applications)
+        ? cloud.applications
+        : [];
+      const cloudResumes = Array.isArray(cloud.resumes) ? cloud.resumes : [];
+      const cloudWatchlist = Array.isArray(cloud.watchlist)
+        ? cloud.watchlist
+        : [];
+      applyCloudBackup(cloudApps, cloudResumes, cloudWatchlist, cloud.updatedAt);
+      setCloudBackupInfo({
+        applications: cloudApps.length,
+        resumes: cloudResumes.length,
+        watchlist: cloudWatchlist.length,
+        updatedAt: cloud.updatedAt || new Date().toISOString(),
+        inSync: true,
+      });
+    } catch (err) {
+      handleDriveError(err, "Failed to pull backup from Google Drive");
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  };
+
+  const handleHardRefreshApp = async () => {
+    try {
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch {
+      // ignore cache cleanup errors
+    }
+    window.location.reload();
   };
 
   const syncWithDrive = async (
@@ -425,8 +500,23 @@ export default function App() {
       if (dataMatches) {
         setSyncStatus("synced");
         setLastSyncedAt(formatSyncTime());
+        setCloudBackupInfo({
+          applications: cloudApps.length,
+          resumes: cloudResumes.length,
+          watchlist: cloudWatchlist.length,
+          updatedAt: cloud.updatedAt || "",
+          inSync: true,
+        });
         return;
       }
+
+      setCloudBackupInfo({
+        applications: cloudApps.length,
+        resumes: cloudResumes.length,
+        watchlist: cloudWatchlist.length,
+        updatedAt: cloud.updatedAt || "",
+        inSync: false,
+      });
 
       let localTs = Number.NaN;
       try {
@@ -440,6 +530,13 @@ export default function App() {
 
       if (localEmpty) {
         applyCloudBackup(cloudApps, cloudResumes, cloudWatchlist, cloud.updatedAt);
+        setCloudBackupInfo({
+          applications: cloudApps.length,
+          resumes: cloudResumes.length,
+          watchlist: cloudWatchlist.length,
+          updatedAt: cloud.updatedAt || "",
+          inSync: true,
+        });
         return;
       }
 
@@ -454,6 +551,13 @@ export default function App() {
             cloudWatchlist,
             cloud.updatedAt
           );
+          setCloudBackupInfo({
+            applications: cloudApps.length,
+            resumes: cloudResumes.length,
+            watchlist: cloudWatchlist.length,
+            updatedAt: cloud.updatedAt || "",
+            inSync: true,
+          });
           return;
         }
       } else if (
@@ -490,6 +594,13 @@ export default function App() {
           cloudWatchlist,
           cloud.updatedAt
         );
+        setCloudBackupInfo({
+          applications: cloudApps.length,
+          resumes: cloudResumes.length,
+          watchlist: cloudWatchlist.length,
+          updatedAt: cloud.updatedAt || "",
+          inSync: true,
+        });
       } else {
         await performDriveSave(token);
       }
@@ -980,19 +1091,36 @@ export default function App() {
                 }
               >
                 {googleUser.picture ? (
-                  <img
-                    src={googleUser.picture}
-                    alt={googleUser.name}
-                    className="h-4 w-4 rounded-full"
-                  />
+                  <span className="relative inline-flex shrink-0">
+                    <img
+                      src={googleUser.picture}
+                      alt={googleUser.name}
+                      className="h-4 w-4 rounded-full"
+                    />
+                    <span
+                      className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-1 ring-zinc-900 ${
+                        !googleToken
+                          ? "bg-amber-400"
+                          : syncStatus === "error"
+                            ? "bg-rose-400"
+                            : syncStatus === "syncing"
+                              ? "animate-pulse bg-indigo-400"
+                              : "bg-emerald-400"
+                      }`}
+                    />
+                  </span>
                 ) : (
                   <Cloud
                     className={`h-3.5 w-3.5 ${
-                      googleToken ? "text-emerald-400" : "text-amber-400"
+                      !googleToken
+                        ? "text-amber-400"
+                        : syncStatus === "error"
+                          ? "text-rose-400"
+                          : "text-emerald-400"
                     }`}
                   />
                 )}
-                <span className="hidden sm:inline">
+                <span className={!googleToken ? "inline text-amber-300" : "hidden sm:inline"}>
                   {!googleToken
                     ? "Reconnect"
                     : syncStatus === "syncing"
@@ -1299,6 +1427,8 @@ export default function App() {
               watchlist: watchlist.length,
             }}
             user={googleUser}
+            isTokenValid={Boolean(googleToken)}
+            cloudBackupInfo={cloudBackupInfo}
             syncStatus={syncStatus}
             lastSyncedAt={lastSyncedAt}
             syncError={syncError}
@@ -1313,6 +1443,8 @@ export default function App() {
                 void handleGoogleSignIn();
               }
             }}
+            onForcePull={() => void handleForcePullFromDrive()}
+            onHardRefresh={() => void handleHardRefreshApp()}
             onSignOut={handleGoogleSignOut}
             onImportBackup={() => fileInputRef.current?.click()}
             onExportBackup={handleExportBackup}
