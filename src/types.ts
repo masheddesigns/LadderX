@@ -155,6 +155,36 @@ export interface TargetCompany {
   lastChecked: string; // YYYY-MM-DD or ""
 }
 
+export type MasterSkillLevel = "Core" | "Proficient" | "Learning";
+
+export interface MasterSkillItem {
+  id: string;
+  name: string;
+  category: string;
+  level: MasterSkillLevel;
+}
+
+export interface MasterProfile {
+  fullName: string;
+  headline: string;
+  location: string;
+  email: string;
+  phone: string;
+  portfolioUrl: string;
+  linkedinUrl: string;
+  githubUrl: string;
+  summary: string;
+  skills: MasterSkillItem[];
+  languages: string;
+  experience: ResumeExperienceItem[];
+  projects: ResumeProjectItem[];
+  education: ResumeEducationItem[];
+  certifications: string[];
+  hobbies: string[];
+  achievements: string[];
+  updatedAt: string;
+}
+
 export const STATUS_ORDER: ApplicationStatus[] = [
   "To Apply",
   "Applied",

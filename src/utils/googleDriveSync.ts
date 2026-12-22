@@ -1,4 +1,9 @@
-import type { JobApplication, ResumeDocument, TargetCompany } from "../types";
+import type {
+  JobApplication,
+  MasterProfile,
+  ResumeDocument,
+  TargetCompany,
+} from "../types";
 
 export interface GoogleUserProfile {
   name: string;
@@ -10,6 +15,7 @@ export interface LadderXCloudPayload {
   applications: JobApplication[];
   resumes: ResumeDocument[];
   watchlist: TargetCompany[];
+  masterProfile?: MasterProfile;
   updatedAt: string;
 }
 

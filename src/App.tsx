@@ -14,13 +14,19 @@ import {
   Table2,
   Trash2,
   Upload,
+  User,
 } from "lucide-react";
 import {
   DEMO_APPLICATIONS,
   DEMO_RESUMES,
   DEMO_WATCHLIST,
 } from "./data/seed";
-import type { JobApplication, ResumeDocument, TargetCompany } from "./types";
+import type {
+  JobApplication,
+  MasterProfile,
+  ResumeDocument,
+  TargetCompany,
+} from "./types";
 import { exportApplicationsCsv, importApplicationsCsv } from "./utils/csv";
 import {
   clearStoredGoogleToken,
@@ -39,6 +45,11 @@ import { TableView } from "./components/TableView";
 import { BoardView } from "./components/BoardView";
 import { WatchlistView } from "./components/WatchlistView";
 import { ResumesView } from "./components/ResumesView";
+import { ProfileView } from "./components/ProfileView";
+import {
+  createEmptyMasterProfile,
+  mergeResumeIntoMasterProfile,
+} from "./utils/profileGapAnalysis";
 import {
   ApplicationModal,
   type PasteImportPayload,
@@ -64,8 +75,9 @@ import {
 const APPS_KEY = "ladderx_apps_v2";
 const RESUMES_KEY = "ladderx_resumes_v2";
 const WATCHLIST_KEY = "ladderx_watchlist_v2";
+const MASTER_PROFILE_KEY = "ladderx_master_profile_v1";
 
-type Tab = "dashboard" | "table" | "board" | "watchlist" | "resumes";
+type Tab = "dashboard" | "table" | "board" | "watchlist" | "resumes" | "profile";
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -90,6 +102,22 @@ export default function App() {
   const [watchlist, setWatchlist] = useState<TargetCompany[]>(() =>
     loadJson(WATCHLIST_KEY, [])
   );
+  const [masterProfile, setMasterProfile] = useState<MasterProfile>(() => {
+    try {
+      const raw = localStorage.getItem(MASTER_PROFILE_KEY);
+      if (raw) {
+        return {
+          ...createEmptyMasterProfile(),
+          ...(JSON.parse(raw) as Partial<MasterProfile>),
+        };
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const base = createEmptyMasterProfile();
+    const firstResume = loadJson<ResumeDocument[]>(RESUMES_KEY, [])[0];
+    return firstResume ? mergeResumeIntoMasterProfile(base, firstResume) : base;
+  });
 
   const [tab, setTab] = useState<Tab>("dashboard");
   const [editing, setEditing] = useState<JobApplication | null>(null);
@@ -226,8 +254,13 @@ export default function App() {
   const lastPullCheckRef = useRef(0);
   const googleTokenRef = useRef(googleToken);
   googleTokenRef.current = googleToken;
-  const latestDataRef = useRef({ applications, resumes, watchlist });
-  latestDataRef.current = { applications, resumes, watchlist };
+  const latestDataRef = useRef({
+    applications,
+    resumes,
+    watchlist,
+    masterProfile,
+  });
+  latestDataRef.current = { applications, resumes, watchlist, masterProfile };
 
   useEffect(() => {
     const loadShare = async () => {
@@ -314,6 +347,14 @@ export default function App() {
   }, [watchlist]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(MASTER_PROFILE_KEY, JSON.stringify(masterProfile));
+    } catch {
+      // ignore storage errors
+    }
+  }, [masterProfile]);
+
+  useEffect(() => {
     if (!hasMountedTimestampRef.current) {
       hasMountedTimestampRef.current = true;
       return;
@@ -327,7 +368,7 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
-  }, [applications, resumes, watchlist]);
+  }, [applications, resumes, watchlist, masterProfile]);
 
   const formatSyncTime = () =>
     new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -336,13 +377,20 @@ export default function App() {
     cloudApps: JobApplication[],
     cloudResumes: ResumeDocument[],
     cloudWatchlist: TargetCompany[],
-    cloudUpdatedAt?: string
+    cloudUpdatedAt?: string,
+    cloudProfile?: MasterProfile
   ) => {
     skipNextAutoSync.current = true;
     skipNextTimestampUpdate.current = true;
     setApplications(cloudApps);
     setResumes(cloudResumes);
     setWatchlist(cloudWatchlist);
+    if (cloudProfile) {
+      setMasterProfile({
+        ...createEmptyMasterProfile(),
+        ...cloudProfile,
+      });
+    }
     try {
       localStorage.setItem(
         "ladderx_local_updated_at",
@@ -377,6 +425,7 @@ export default function App() {
         applications: current.applications,
         resumes: current.resumes,
         watchlist: current.watchlist,
+        masterProfile: current.masterProfile,
         updatedAt: nowIso,
       });
       try {
@@ -428,7 +477,13 @@ export default function App() {
       const cloudWatchlist = Array.isArray(cloud.watchlist)
         ? cloud.watchlist
         : [];
-      applyCloudBackup(cloudApps, cloudResumes, cloudWatchlist, cloud.updatedAt);
+      applyCloudBackup(
+        cloudApps,
+        cloudResumes,
+        cloudWatchlist,
+        cloud.updatedAt,
+        cloud.masterProfile
+      );
       setCloudBackupInfo({
         applications: cloudApps.length,
         resumes: cloudResumes.length,
@@ -518,7 +573,13 @@ export default function App() {
         return;
       }
 
-      applyCloudBackup(cloudApps, cloudResumes, cloudWatchlist, payload.updatedAt);
+      applyCloudBackup(
+        cloudApps,
+        cloudResumes,
+        cloudWatchlist,
+        payload.updatedAt,
+        payload.masterProfile
+      );
       setCloudBackupInfo({
         applications: cloudApps.length,
         resumes: cloudResumes.length,
@@ -530,6 +591,7 @@ export default function App() {
         applications: cloudApps,
         resumes: cloudResumes,
         watchlist: cloudWatchlist,
+        masterProfile: payload.masterProfile ?? latestDataRef.current.masterProfile,
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
@@ -573,11 +635,17 @@ export default function App() {
         cloudApps.length === current.applications.length &&
         cloudResumes.length === current.resumes.length &&
         cloudWatchlist.length === current.watchlist.length &&
-        JSON.stringify({ a: cloudApps, r: cloudResumes, w: cloudWatchlist }) ===
+        JSON.stringify({
+          a: cloudApps,
+          r: cloudResumes,
+          w: cloudWatchlist,
+          p: cloud.masterProfile ?? null,
+        }) ===
           JSON.stringify({
             a: current.applications,
             r: current.resumes,
             w: current.watchlist,
+            p: current.masterProfile ? current.masterProfile : null,
           });
 
       if (dataMatches) {
@@ -612,7 +680,13 @@ export default function App() {
       const cloudTs = Date.parse(cloud.updatedAt || "");
 
       if (localEmpty) {
-        applyCloudBackup(cloudApps, cloudResumes, cloudWatchlist, cloud.updatedAt);
+        applyCloudBackup(
+          cloudApps,
+          cloudResumes,
+          cloudWatchlist,
+          cloud.updatedAt,
+          cloud.masterProfile
+        );
         setCloudBackupInfo({
           applications: cloudApps.length,
           resumes: cloudResumes.length,
@@ -632,7 +706,8 @@ export default function App() {
             cloudApps,
             cloudResumes,
             cloudWatchlist,
-            cloud.updatedAt
+            cloud.updatedAt,
+            cloud.masterProfile
           );
           setCloudBackupInfo({
             applications: cloudApps.length,
@@ -675,7 +750,8 @@ export default function App() {
           cloudApps,
           cloudResumes,
           cloudWatchlist,
-          cloud.updatedAt
+          cloud.updatedAt,
+          cloud.masterProfile
         );
         setCloudBackupInfo({
           applications: cloudApps.length,
@@ -709,7 +785,7 @@ export default function App() {
       void performDriveSave(token);
     }, 1400);
     return () => clearTimeout(timer);
-  }, [applications, resumes, watchlist]);
+  }, [applications, resumes, watchlist, masterProfile]);
 
   useEffect(() => {
     if (!googleToken) return;
@@ -1026,6 +1102,12 @@ export default function App() {
         if (Array.isArray(data.applications)) setApplications(data.applications);
         if (Array.isArray(data.resumes)) setResumes(data.resumes);
         if (Array.isArray(data.watchlist)) setWatchlist(data.watchlist);
+        if (data.masterProfile) {
+          setMasterProfile({
+            ...createEmptyMasterProfile(),
+            ...data.masterProfile,
+          });
+        }
         notifyStatusUpdate("Backup", "Restored");
       } catch {
         window.alert("Could not read this backup file. Make sure it is a valid LadderX .json backup.");
@@ -1047,7 +1129,12 @@ export default function App() {
   };
 
   const handleExportBackup = () => {
-    const payload = JSON.stringify({ applications, resumes, watchlist });
+    const payload = JSON.stringify({
+      applications,
+      resumes,
+      watchlist,
+      masterProfile,
+    });
     const blob = new Blob([payload], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1262,6 +1349,11 @@ export default function App() {
                 label: `Resumes (${resumes.length})`,
                 icon: FileText,
               },
+              {
+                id: "profile",
+                label: "Profile & Gaps",
+                icon: User,
+              },
               { id: "board", label: "Board", icon: Kanban },
               {
                 id: "watchlist",
@@ -1359,6 +1451,81 @@ export default function App() {
                 applications={applications}
                 onSaveResume={handleSaveResume}
                 onDeleteResume={handleDeleteResume}
+              />
+            )}
+            {tab === "profile" && (
+              <ProfileView
+                profile={masterProfile}
+                resumes={resumes}
+                applications={applications}
+                onChangeProfile={setMasterProfile}
+                onPushToResume={(resumeId, profile) => {
+                  const target = resumes.find((r) => r.id === resumeId);
+                  if (!target) return;
+                  const existingSkills = new Set(
+                    target.skills
+                      .flatMap((g) =>
+                        g.items.split(/[,•|/\n]+/).map((s) => s.trim().toLowerCase())
+                      )
+                      .filter(Boolean)
+                  );
+                  const newSkillNames = profile.skills
+                    .filter((s) => s.level !== "Learning")
+                    .map((s) => s.name.trim())
+                    .filter((n) => n && !existingSkills.has(n.toLowerCase()));
+                  const nextSkills =
+                    newSkillNames.length === 0
+                      ? target.skills
+                      : target.skills.length > 0
+                        ? target.skills.map((grp, i) =>
+                            i === 0
+                              ? {
+                                  ...grp,
+                                  items: grp.items.trim()
+                                    ? `${grp.items.trim()}, ${newSkillNames.join(", ")}`
+                                    : newSkillNames.join(", "),
+                                }
+                              : grp
+                          )
+                        : [
+                            {
+                              id: `sk-${Date.now()}`,
+                              label: "Core Skills",
+                              items: newSkillNames.join(", "),
+                            },
+                          ];
+
+                  const existingProjKeys = new Set(
+                    target.projects.map((p) => p.name.trim().toLowerCase())
+                  );
+                  const newProjs = profile.projects.filter(
+                    (p) =>
+                      p.name.trim() &&
+                      !existingProjKeys.has(p.name.trim().toLowerCase())
+                  );
+
+                  const existingExpKeys = new Set(
+                    target.experience.map(
+                      (e) =>
+                        `${e.company.trim().toLowerCase()}::${e.role.trim().toLowerCase()}`
+                    )
+                  );
+                  const newExps = profile.experience.filter(
+                    (e) =>
+                      (e.company.trim() || e.role.trim()) &&
+                      !existingExpKeys.has(
+                        `${e.company.trim().toLowerCase()}::${e.role.trim().toLowerCase()}`
+                      )
+                  );
+
+                  handleSaveResume({
+                    ...target,
+                    skills: nextSkills,
+                    projects: [...target.projects, ...newProjs],
+                    experience: [...target.experience, ...newExps],
+                    updatedAt: new Date().toISOString().slice(0, 10),
+                  });
+                }}
               />
             )}
             {tab === "table" && (
@@ -1465,13 +1632,14 @@ export default function App() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         {(
           [
             { id: "dashboard", label: "Home", Icon: LayoutDashboard },
             { id: "table", label: "Apps", Icon: Table2 },
             { id: "resumes", label: "Resumes", Icon: FileText },
+            { id: "profile", label: "Profile", Icon: User },
             { id: "board", label: "Board", Icon: Kanban },
             { id: "watchlist", label: "Targets", Icon: Building2 },
           ] as const
