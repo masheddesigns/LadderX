@@ -209,6 +209,15 @@ export default function App() {
   const toastTimersRef = useRef<{ done?: number; clear?: number }>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
   const skipNextAutoSync = useRef(false);
+  const hasMountedDataRef = useRef(false);
+  const hasMountedTimestampRef = useRef(false);
+  const skipNextTimestampUpdate = useRef(false);
+  const syncInFlightRef = useRef(false);
+  const lastPullCheckRef = useRef(0);
+  const googleTokenRef = useRef(googleToken);
+  googleTokenRef.current = googleToken;
+  const latestDataRef = useRef({ applications, resumes, watchlist });
+  latestDataRef.current = { applications, resumes, watchlist };
 
   useEffect(() => {
     const loadShare = async () => {
@@ -295,6 +304,14 @@ export default function App() {
   }, [watchlist]);
 
   useEffect(() => {
+    if (!hasMountedTimestampRef.current) {
+      hasMountedTimestampRef.current = true;
+      return;
+    }
+    if (skipNextTimestampUpdate.current) {
+      skipNextTimestampUpdate.current = false;
+      return;
+    }
     try {
       localStorage.setItem("ladderx_local_updated_at", new Date().toISOString());
     } catch {
@@ -302,42 +319,229 @@ export default function App() {
     }
   }, [applications, resumes, watchlist]);
 
+  const formatSyncTime = () =>
+    new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  const applyCloudBackup = (
+    cloudApps: JobApplication[],
+    cloudResumes: ResumeDocument[],
+    cloudWatchlist: TargetCompany[],
+    cloudUpdatedAt?: string
+  ) => {
+    skipNextAutoSync.current = true;
+    skipNextTimestampUpdate.current = true;
+    setApplications(cloudApps);
+    setResumes(cloudResumes);
+    setWatchlist(cloudWatchlist);
+    try {
+      localStorage.setItem(
+        "ladderx_local_updated_at",
+        cloudUpdatedAt || new Date().toISOString()
+      );
+    } catch {
+      // ignore storage errors
+    }
+    setSyncStatus("synced");
+    setLastSyncedAt(formatSyncTime());
+  };
+
+  const handleDriveError = (err: unknown, fallback: string) => {
+    const msg = err instanceof Error ? err.message : fallback;
+    if (msg === "TOKEN_EXPIRED") {
+      clearStoredGoogleToken();
+      setGoogleToken("");
+      setSyncError("Session expired — click Reconnect to sync.");
+    } else {
+      setSyncError(msg);
+    }
+    setSyncStatus("error");
+  };
+
   const performDriveSave = async (token: string) => {
     setSyncStatus("syncing");
     setSyncError("");
+    const nowIso = new Date().toISOString();
+    const current = latestDataRef.current;
     try {
       await saveToGoogleDrive(token, {
-        applications,
-        resumes,
-        watchlist,
-        updatedAt: new Date().toISOString(),
+        applications: current.applications,
+        resumes: current.resumes,
+        watchlist: current.watchlist,
+        updatedAt: nowIso,
       });
-      setSyncStatus("synced");
-      setLastSyncedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Sync failed";
-      if (msg === "TOKEN_EXPIRED") {
-        clearStoredGoogleToken();
-        setGoogleToken("");
-        setSyncError("Session expired — click Reconnect to sync.");
-      } else {
-        setSyncError(msg);
+      try {
+        localStorage.setItem("ladderx_local_updated_at", nowIso);
+      } catch {
+        // ignore storage errors
       }
-      setSyncStatus("error");
+      setSyncStatus("synced");
+      setLastSyncedAt(formatSyncTime());
+    } catch (err) {
+      handleDriveError(err, "Sync failed");
+    }
+  };
+
+  const syncWithDrive = async (
+    token: string,
+    options: { interactive: boolean; wasReconnecting: boolean }
+  ) => {
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    lastPullCheckRef.current = Date.now();
+    setSyncStatus("syncing");
+    setSyncError("");
+    try {
+      const cloud = await loadFromGoogleDrive(token);
+      const current = latestDataRef.current;
+      const localEmpty =
+        current.applications.length === 0 &&
+        current.resumes.length === 0 &&
+        current.watchlist.length === 0;
+
+      if (!cloud) {
+        await performDriveSave(token);
+        return;
+      }
+
+      const cloudApps = Array.isArray(cloud.applications)
+        ? cloud.applications
+        : [];
+      const cloudResumes = Array.isArray(cloud.resumes) ? cloud.resumes : [];
+      const cloudWatchlist = Array.isArray(cloud.watchlist)
+        ? cloud.watchlist
+        : [];
+
+      const dataMatches =
+        cloudApps.length === current.applications.length &&
+        cloudResumes.length === current.resumes.length &&
+        cloudWatchlist.length === current.watchlist.length &&
+        JSON.stringify({ a: cloudApps, r: cloudResumes, w: cloudWatchlist }) ===
+          JSON.stringify({
+            a: current.applications,
+            r: current.resumes,
+            w: current.watchlist,
+          });
+
+      if (dataMatches) {
+        setSyncStatus("synced");
+        setLastSyncedAt(formatSyncTime());
+        return;
+      }
+
+      let localTs = Number.NaN;
+      try {
+        localTs = Date.parse(
+          localStorage.getItem("ladderx_local_updated_at") || ""
+        );
+      } catch {
+        // ignore storage errors
+      }
+      const cloudTs = Date.parse(cloud.updatedAt || "");
+
+      if (localEmpty) {
+        applyCloudBackup(cloudApps, cloudResumes, cloudWatchlist, cloud.updatedAt);
+        return;
+      }
+
+      if (
+        Number.isFinite(cloudTs) &&
+        (!Number.isFinite(localTs) || cloudTs > localTs)
+      ) {
+        if (!options.interactive || options.wasReconnecting) {
+          applyCloudBackup(
+            cloudApps,
+            cloudResumes,
+            cloudWatchlist,
+            cloud.updatedAt
+          );
+          return;
+        }
+      } else if (
+        Number.isFinite(localTs) &&
+        Number.isFinite(cloudTs) &&
+        localTs > cloudTs
+      ) {
+        await performDriveSave(token);
+        return;
+      }
+
+      if (!options.interactive) {
+        setSyncStatus("synced");
+        return;
+      }
+
+      const cloudWhen = cloud.updatedAt
+        ? new Date(cloud.updatedAt).toLocaleString([], {
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : "earlier";
+
+      const shouldLoadCloud = window.confirm(
+        `Found Google Drive backup (${cloudResumes.length} resumes, ${cloudApps.length} apps, saved ${cloudWhen}).\n\nOK = Load Drive backup\nCancel = Keep local (${current.resumes.length} resumes, ${current.applications.length} apps) & update Drive`
+      );
+
+      if (shouldLoadCloud) {
+        applyCloudBackup(
+          cloudApps,
+          cloudResumes,
+          cloudWatchlist,
+          cloud.updatedAt
+        );
+      } else {
+        await performDriveSave(token);
+      }
+    } catch (err) {
+      handleDriveError(err, "Google Drive sync failed");
+    } finally {
+      syncInFlightRef.current = false;
     }
   };
 
   useEffect(() => {
-    if (!googleToken) return;
+    if (!hasMountedDataRef.current) {
+      hasMountedDataRef.current = true;
+      return;
+    }
+    const token = googleTokenRef.current;
+    if (!token) return;
     if (skipNextAutoSync.current) {
       skipNextAutoSync.current = false;
       return;
     }
     const timer = setTimeout(() => {
-      void performDriveSave(googleToken);
+      void performDriveSave(token);
     }, 1400);
     return () => clearTimeout(timer);
-  }, [applications, resumes, watchlist, googleToken]);
+  }, [applications, resumes, watchlist]);
+
+  useEffect(() => {
+    if (!googleToken) return;
+    void syncWithDrive(googleToken, {
+      interactive: false,
+      wasReconnecting: true,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!googleToken) return;
+    const checkCloudOnResume = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastPullCheckRef.current < 15000) return;
+      void syncWithDrive(googleToken, {
+        interactive: false,
+        wasReconnecting: true,
+      });
+    };
+    window.addEventListener("focus", checkCloudOnResume);
+    document.addEventListener("visibilitychange", checkCloudOnResume);
+    return () => {
+      window.removeEventListener("focus", checkCloudOnResume);
+      document.removeEventListener("visibilitychange", checkCloudOnResume);
+    };
+  }, [googleToken]);
 
   const handleGoogleSignIn = async () => {
     const wasReconnecting = Boolean(googleUser);
@@ -352,78 +556,7 @@ export default function App() {
       setGoogleToken(token);
       setGoogleUser(profile);
       localStorage.setItem("ladderx_google_user", JSON.stringify(profile));
-
-      const cloud = await loadFromGoogleDrive(token);
-      const localEmpty =
-        applications.length === 0 &&
-        resumes.length === 0 &&
-        watchlist.length === 0;
-
-      if (!cloud) {
-        await performDriveSave(token);
-        return;
-      }
-
-      const cloudApps = Array.isArray(cloud.applications) ? cloud.applications : [];
-      const cloudResumes = Array.isArray(cloud.resumes) ? cloud.resumes : [];
-      const cloudWatchlist = Array.isArray(cloud.watchlist) ? cloud.watchlist : [];
-
-      const dataMatches =
-        cloudApps.length === applications.length &&
-        cloudResumes.length === resumes.length &&
-        cloudWatchlist.length === watchlist.length &&
-        JSON.stringify({ a: cloudApps, r: cloudResumes, w: cloudWatchlist }) ===
-          JSON.stringify({ a: applications, r: resumes, w: watchlist });
-
-      if (dataMatches) {
-        setSyncStatus("synced");
-        setLastSyncedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
-        return;
-      }
-
-      let localNewer = false;
-      if (wasReconnecting && cloud.updatedAt) {
-        try {
-          const localTs = Date.parse(localStorage.getItem("ladderx_local_updated_at") || "");
-          const cloudTs = Date.parse(cloud.updatedAt);
-          if (Number.isFinite(localTs) && Number.isFinite(cloudTs) && localTs > cloudTs) {
-            localNewer = true;
-          }
-        } catch {
-          // ignore
-        }
-      }
-
-      if (localNewer) {
-        await performDriveSave(token);
-        return;
-      }
-
-      const cloudWhen = cloud.updatedAt
-        ? new Date(cloud.updatedAt).toLocaleString([], {
-            month: "short",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          })
-        : "earlier";
-
-      const shouldLoadCloud =
-        localEmpty ||
-        window.confirm(
-          `Found Google Drive backup (${cloudResumes.length} resumes, ${cloudApps.length} apps, saved ${cloudWhen}).\n\nOK = Load Drive backup\nCancel = Keep local (${resumes.length} resumes, ${applications.length} apps) & update Drive`
-        );
-
-      if (shouldLoadCloud) {
-        skipNextAutoSync.current = true;
-        setApplications(cloudApps);
-        setResumes(cloudResumes);
-        setWatchlist(cloudWatchlist);
-        setSyncStatus("synced");
-        setLastSyncedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
-      } else {
-        await performDriveSave(token);
-      }
+      await syncWithDrive(token, { interactive: true, wasReconnecting });
     } catch (err) {
       setSyncError(err instanceof Error ? err.message : "Google Sign-In failed");
       setSyncStatus("error");
@@ -1171,8 +1304,14 @@ export default function App() {
             syncError={syncError}
             onSignIn={() => void handleGoogleSignIn()}
             onSyncNow={() => {
-              if (googleToken) void performDriveSave(googleToken);
-              else void handleGoogleSignIn();
+              if (googleToken) {
+                void syncWithDrive(googleToken, {
+                  interactive: true,
+                  wasReconnecting: true,
+                });
+              } else {
+                void handleGoogleSignIn();
+              }
             }}
             onSignOut={handleGoogleSignOut}
             onImportBackup={() => fileInputRef.current?.click()}
