@@ -330,23 +330,17 @@ export function DashboardView({
     };
   });
 
-  const sources: ApplicationSource[] = [
-    "LinkedIn",
-    "Company Site",
-    "Referral",
-    "Wellfound",
-    "Indeed",
-    "Other",
-  ];
-  const sourceStats = sources
-    .map((src) => {
-      const list = applications.filter((a) => a.source === src);
-      const hits = list.filter((a) =>
-        INTERVIEW_STATUSES.includes(a.status)
-      ).length;
-      return { source: src, total: list.length, hits };
-    })
-    .filter((s) => s.total > 0);
+  const sourceMap = new Map<string, { total: number; hits: number }>();
+  for (const app of applications) {
+    const src = (app.source || "").trim() || "Other";
+    const entry = sourceMap.get(src) ?? { total: 0, hits: 0 };
+    entry.total += 1;
+    if (INTERVIEW_STATUSES.includes(app.status)) entry.hits += 1;
+    sourceMap.set(src, entry);
+  }
+  const sourceStats = Array.from(sourceMap.entries())
+    .map(([source, { total, hits }]) => ({ source, total, hits }))
+    .sort((a, b) => b.total - a.total);
 
   const maxStageCount = Math.max(
     1,

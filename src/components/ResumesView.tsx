@@ -642,21 +642,21 @@ export function ResumesView({
               <Copy className="h-3.5 w-3.5" />
               Duplicate
             </button>
-            {resumes.length > 1 && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm(`Delete "${active.name}"?`)) {
-                    const next = resumes.find((r) => r.id !== active.id);
-                    onDeleteResume(active.id);
-                    if (next) setSelectedId(next.id);
-                  }
-                }}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300 hover:bg-rose-500/20"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm(`Delete "${active.name}"?`)) {
+                  const next = resumes.find((r) => r.id !== active.id);
+                  onDeleteResume(active.id);
+                  if (next) setSelectedId(next.id);
+                }
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300 hover:bg-rose-500/20"
+              title="Delete resume"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Delete</span>
+            </button>
           </div>
         </div>
 

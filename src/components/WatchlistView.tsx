@@ -154,7 +154,12 @@ export function WatchlistView({
                           : "bg-emerald-500/15 text-emerald-300"
                       }`}
                     >
-                      {due ? "Check due" : `Checked ${company.lastChecked}`}
+                      {due
+                        ? "Check due"
+                        : company.lastChecked ===
+                            new Date().toISOString().slice(0, 10)
+                          ? "Checked today"
+                          : `Checked ${company.lastChecked}`}
                     </span>
                   </div>
                   <div className="mt-1.5">
@@ -173,6 +178,7 @@ export function WatchlistView({
                       href={company.careersUrl}
                       target="_blank"
                       rel="noreferrer"
+                      onClick={() => onMarkChecked(company.id)}
                       className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
                     >
                       Open Careers

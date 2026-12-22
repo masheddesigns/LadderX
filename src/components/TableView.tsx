@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Ghost, Search, Trash2 } from "lucide-react";
+import { ArrowUpDown, ArrowUpRight, Ghost, Search, Trash2 } from "lucide-react";
 import {
   STATUS_ORDER,
   type ApplicationStatus,
@@ -40,11 +40,20 @@ export function TableView({
   const [statusFilter, setStatusFilter] = useState<"ALL" | ApplicationStatus>(
     "ALL"
   );
+  const [sortBy, setSortBy] = useState<
+    | "date_desc"
+    | "date_asc"
+    | "company_asc"
+    | "company_desc"
+    | "tier_asc"
+    | "status_asc"
+    | "followup_asc"
+  >("date_desc");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return applications.filter((a) => {
+    const list = applications.filter((a) => {
       if (tierFilter !== "ALL" && a.tier !== tierFilter) return false;
       if (resumeFilter !== "ALL" && a.resumeName !== resumeFilter) return false;
       if (statusFilter !== "ALL" && a.status !== statusFilter) return false;
@@ -56,7 +65,30 @@ export function TableView({
       }
       return true;
     });
-  }, [applications, query, tierFilter, resumeFilter, statusFilter]);
+    return [...list].sort((a, b) => {
+      switch (sortBy) {
+        case "date_asc":
+          return (a.dateApplied || "").localeCompare(b.dateApplied || "");
+        case "company_asc":
+          return (a.company || "").localeCompare(b.company || "");
+        case "company_desc":
+          return (b.company || "").localeCompare(a.company || "");
+        case "tier_asc":
+          return (a.tier || "").localeCompare(b.tier || "");
+        case "status_asc":
+          return (
+            STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)
+          );
+        case "followup_asc":
+          return (a.followUpDate || "9999-99-99").localeCompare(
+            b.followUpDate || "9999-99-99"
+          );
+        case "date_desc":
+        default:
+          return (b.dateApplied || "").localeCompare(a.dateApplied || "");
+      }
+    });
+  }, [applications, query, tierFilter, resumeFilter, statusFilter, sortBy]);
 
   const resumeNames = Array.from(
     new Set([
@@ -119,6 +151,24 @@ export function TableView({
             </option>
           ))}
         </select>
+
+        <div className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200">
+          <ArrowUpDown className="h-3.5 w-3.5 text-zinc-400" />
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            aria-label="Sort applications"
+            className="bg-transparent text-xs text-zinc-200 focus:outline-none"
+          >
+            <option value="date_desc">Newest Applied</option>
+            <option value="date_asc">Oldest Applied</option>
+            <option value="company_asc">Company A–Z</option>
+            <option value="company_desc">Company Z–A</option>
+            <option value="tier_asc">Tier (1 → 3)</option>
+            <option value="status_asc">Status</option>
+            <option value="followup_asc">Follow-Up Soonest</option>
+          </select>
+        </div>
       </div>
 
       {/* Mobile Card List */}

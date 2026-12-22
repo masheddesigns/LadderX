@@ -128,6 +128,8 @@ export default function App() {
   const [globalPastePayload, setGlobalPastePayload] =
     useState<PasteImportPayload | null>(null);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [clearConfirmText, setClearConfirmText] = useState("");
   const [onboardingOpen, setOnboardingOpen] = useState(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -1082,15 +1084,20 @@ export default function App() {
   };
 
   const handleClearAll = () => {
-    if (
-      window.confirm(
-        "Clear all applications, resumes, and target companies from this browser?"
-      )
-    ) {
-      setApplications([]);
-      setResumes([]);
-      setWatchlist([]);
-    }
+    setClearConfirmText("");
+    setClearConfirmOpen(true);
+  };
+
+  const confirmClearAll = () => {
+    if (clearConfirmText.trim().toUpperCase() !== "DELETE") return;
+    setApplications([]);
+    setResumes([]);
+    setWatchlist([]);
+    setMasterProfile(createEmptyMasterProfile());
+    setClearConfirmOpen(false);
+    setClearConfirmText("");
+    setSupportOpen(false);
+    notifyStatusUpdate("Workspace", "Cleared");
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1246,14 +1253,6 @@ export default function App() {
               title="Export Applications CSV"
             >
               CSV
-            </button>
-            <button
-              type="button"
-              onClick={handleClearAll}
-              className="hidden items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:border-zinc-700 hover:text-rose-300 sm:inline-flex"
-              title="Clear workspace"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
             </button>
             {googleUser ? (
               <button
@@ -1837,6 +1836,75 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      {clearConfirmOpen && (
+        <div
+          onClick={() => setClearConfirmOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 rounded-2xl border border-rose-500/30 bg-zinc-950 p-5 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-rose-500/15 p-2 text-rose-400">
+                <Trash2 className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  Delete All Workspace Data?
+                </h3>
+                <p className="mt-1 text-xs text-zinc-400">
+                  This will permanently remove{" "}
+                  <strong className="text-zinc-200">
+                    {applications.length} applications
+                  </strong>
+                  ,{" "}
+                  <strong className="text-zinc-200">
+                    {resumes.length} resumes
+                  </strong>
+                  ,{" "}
+                  <strong className="text-zinc-200">
+                    {watchlist.length} targets
+                  </strong>
+                  , and your{" "}
+                  <strong className="text-zinc-200">Master Profile</strong> from
+                  this browser.
+                </p>
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] text-zinc-400">
+                Type <code className="text-rose-300">DELETE</code> to confirm:
+              </label>
+              <input
+                type="text"
+                autoFocus
+                value={clearConfirmText}
+                onChange={(e) => setClearConfirmText(e.target.value)}
+                placeholder="DELETE"
+                className="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-rose-500 focus:outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setClearConfirmOpen(false)}
+                className="rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmClearAll}
+                disabled={clearConfirmText.trim().toUpperCase() !== "DELETE"}
+                className="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Delete Everything
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <AnimatePresence>
         {statusToast && (
           <motion.div
