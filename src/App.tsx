@@ -25,10 +25,13 @@ import { exportApplicationsCsv, importApplicationsCsv } from "./utils/csv";
 import {
   clearStoredGoogleToken,
   fetchGoogleUserProfile,
+  listGoogleDriveRevisions,
   loadFromGoogleDrive,
+  loadGoogleDriveRevision,
   loadStoredGoogleToken,
   requestGoogleAccessToken,
   saveToGoogleDrive,
+  type DriveRevisionInfo,
   type GoogleUserProfile,
 } from "./utils/googleDriveSync";
 import { DashboardView } from "./components/DashboardView";
@@ -454,6 +457,86 @@ export default function App() {
       // ignore cache cleanup errors
     }
     window.location.reload();
+  };
+
+  const ensureGoogleToken = async (): Promise<string> => {
+    let token = googleTokenRef.current;
+    if (!token) {
+      token = await requestGoogleAccessToken(
+        googleUser ? "" : "consent",
+        googleUser?.email
+      );
+      const profile = await fetchGoogleUserProfile(token);
+      setGoogleToken(token);
+      setGoogleUser(profile);
+      localStorage.setItem("ladderx_google_user", JSON.stringify(profile));
+    }
+    return token;
+  };
+
+  const handleListDriveRevisions = async (): Promise<DriveRevisionInfo[]> => {
+    try {
+      const token = await ensureGoogleToken();
+      return await listGoogleDriveRevisions(token);
+    } catch (err) {
+      handleDriveError(err, "Failed to load Drive version history");
+      return [];
+    }
+  };
+
+  const handleRestoreDriveRevision = async (rev: DriveRevisionInfo) => {
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    setSyncStatus("syncing");
+    setSyncError("");
+    try {
+      const token = await ensureGoogleToken();
+      const payload = await loadGoogleDriveRevision(
+        token,
+        rev.fileId,
+        rev.revisionId
+      );
+      const cloudApps = Array.isArray(payload.applications)
+        ? payload.applications
+        : [];
+      const cloudResumes = Array.isArray(payload.resumes)
+        ? payload.resumes
+        : [];
+      const cloudWatchlist = Array.isArray(payload.watchlist)
+        ? payload.watchlist
+        : [];
+
+      const ok = window.confirm(
+        `Restore backup from ${
+          rev.modifiedTime
+            ? new Date(rev.modifiedTime).toLocaleString()
+            : "this version"
+        }?\n\nContains: ${cloudResumes.length} resumes, ${cloudApps.length} apps, ${cloudWatchlist.length} targets.`
+      );
+      if (!ok) {
+        setSyncStatus("synced");
+        return;
+      }
+
+      applyCloudBackup(cloudApps, cloudResumes, cloudWatchlist, payload.updatedAt);
+      setCloudBackupInfo({
+        applications: cloudApps.length,
+        resumes: cloudResumes.length,
+        watchlist: cloudWatchlist.length,
+        updatedAt: payload.updatedAt || rev.modifiedTime || "",
+        inSync: true,
+      });
+      await saveToGoogleDrive(token, {
+        applications: cloudApps,
+        resumes: cloudResumes,
+        watchlist: cloudWatchlist,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      handleDriveError(err, "Failed to restore Drive backup version");
+    } finally {
+      syncInFlightRef.current = false;
+    }
   };
 
   const syncWithDrive = async (
@@ -1444,6 +1527,8 @@ export default function App() {
               }
             }}
             onForcePull={() => void handleForcePullFromDrive()}
+            onListRevisions={handleListDriveRevisions}
+            onRestoreRevision={(rev) => void handleRestoreDriveRevision(rev)}
             onHardRefresh={() => void handleHardRefreshApp()}
             onSignOut={handleGoogleSignOut}
             onImportBackup={() => fileInputRef.current?.click()}

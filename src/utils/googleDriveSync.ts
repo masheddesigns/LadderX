@@ -218,6 +218,86 @@ export async function loadFromGoogleDrive(
   return JSON.parse(jsonText) as LadderXCloudPayload;
 }
 
+export interface DriveRevisionInfo {
+  fileId: string;
+  revisionId: string;
+  fileName: string;
+  modifiedTime: string;
+  size?: string;
+}
+
+export async function listGoogleDriveRevisions(
+  accessToken: string
+): Promise<DriveRevisionInfo[]> {
+  const query = encodeURIComponent(
+    `(name='${SYNC_FILE_NAME_GZ}' or name='${SYNC_FILE_NAME_LEGACY}') and trashed=false`
+  );
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${query}&fields=files(id,name,modifiedTime)`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+  if (!res.ok) {
+    if (res.status === 401) throw new Error("TOKEN_EXPIRED");
+    throw new Error("Failed to query Google Drive files.");
+  }
+  const data = (await res.json()) as {
+    files?: Array<{ id: string; name: string; modifiedTime?: string }>;
+  };
+  const files = data.files ?? [];
+  const allRevisions: DriveRevisionInfo[] = [];
+
+  for (const file of files) {
+    const revRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${file.id}/revisions?fields=revisions(id,modifiedTime,size)`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+    if (!revRes.ok) {
+      if (revRes.status === 401) throw new Error("TOKEN_EXPIRED");
+      continue;
+    }
+    const revData = (await revRes.json()) as {
+      revisions?: Array<{ id: string; modifiedTime?: string; size?: string }>;
+    };
+    for (const rev of revData.revisions ?? []) {
+      allRevisions.push({
+        fileId: file.id,
+        revisionId: rev.id,
+        fileName: file.name,
+        modifiedTime: rev.modifiedTime || file.modifiedTime || "",
+        size: rev.size,
+      });
+    }
+  }
+
+  return allRevisions.sort((a, b) =>
+    (b.modifiedTime || "").localeCompare(a.modifiedTime || "")
+  );
+}
+
+export async function loadGoogleDriveRevision(
+  accessToken: string,
+  fileId: string,
+  revisionId: string
+): Promise<LadderXCloudPayload> {
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${fileId}/revisions/${revisionId}?alt=media`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+  if (!res.ok) {
+    if (res.status === 401) throw new Error("TOKEN_EXPIRED");
+    throw new Error("Failed to download backup revision from Google Drive.");
+  }
+  const buf = await res.arrayBuffer();
+  const jsonText = await decompressIfGzip(buf);
+  return JSON.parse(jsonText) as LadderXCloudPayload;
+}
+
 export async function saveToGoogleDrive(
   accessToken: string,
   payload: LadderXCloudPayload

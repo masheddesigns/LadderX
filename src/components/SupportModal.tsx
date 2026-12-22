@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Github,
   Globe,
+  History,
   LogOut,
   Mail,
   Pencil,
@@ -20,7 +21,10 @@ import {
   X,
 } from "lucide-react";
 import pkg from "../../package.json";
-import type { GoogleUserProfile } from "../utils/googleDriveSync";
+import type {
+  DriveRevisionInfo,
+  GoogleUserProfile,
+} from "../utils/googleDriveSync";
 import { GoogleIcon } from "./GoogleIcon";
 
 interface SupportModalProps {
@@ -44,6 +48,8 @@ interface SupportModalProps {
   onSignIn: () => void;
   onSyncNow: () => void;
   onForcePull: () => void;
+  onListRevisions: () => Promise<DriveRevisionInfo[]>;
+  onRestoreRevision: (rev: DriveRevisionInfo) => void;
   onHardRefresh: () => void;
   onSignOut: () => void;
   onImportBackup: () => void;
@@ -75,6 +81,8 @@ export function SupportModal({
   onSignIn,
   onSyncNow,
   onForcePull,
+  onListRevisions,
+  onRestoreRevision,
   onHardRefresh,
   onSignOut,
   onImportBackup,
@@ -97,6 +105,24 @@ export function SupportModal({
   });
   const [editingVersion, setEditingVersion] = useState(false);
   const [versionDraft, setVersionDraft] = useState(version);
+  const [revisionsOpen, setRevisionsOpen] = useState(false);
+  const [loadingRevisions, setLoadingRevisions] = useState(false);
+  const [revisions, setRevisions] = useState<DriveRevisionInfo[]>([]);
+
+  const handleToggleHistory = async () => {
+    if (revisionsOpen) {
+      setRevisionsOpen(false);
+      return;
+    }
+    setRevisionsOpen(true);
+    setLoadingRevisions(true);
+    try {
+      const list = await onListRevisions();
+      setRevisions(list);
+    } finally {
+      setLoadingRevisions(false);
+    }
+  };
 
   const saveVersion = (next: string) => {
     const cleaned = next.trim() || DEFAULT_VERSION;
@@ -338,6 +364,16 @@ export function SupportModal({
                   </button>
                   <button
                     type="button"
+                    onClick={() => void handleToggleHistory()}
+                    disabled={syncStatus === "syncing" || loadingRevisions}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-[11px] text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"
+                    title="View and restore previous Drive backup versions"
+                  >
+                    <History className="h-3 w-3" />
+                    History
+                  </button>
+                  <button
+                    type="button"
                     onClick={onSignOut}
                     className="inline-flex items-center gap-1 rounded-md border border-zinc-800 px-2 py-1 text-[11px] text-zinc-400 hover:text-rose-300"
                     title="Sign out"
@@ -346,6 +382,54 @@ export function SupportModal({
                   </button>
                 </div>
               </div>
+              {revisionsOpen && (
+                <div className="space-y-1.5 rounded-lg border border-zinc-800 bg-zinc-950/80 p-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-zinc-300">
+                    <span>Drive Version History</span>
+                    {loadingRevisions && (
+                      <span className="text-zinc-500">Loading...</span>
+                    )}
+                  </div>
+                  {!loadingRevisions && revisions.length === 0 ? (
+                    <p className="text-[11px] text-zinc-500">
+                      No previous backup revisions found in Google Drive.
+                    </p>
+                  ) : (
+                    <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
+                      {revisions.slice(0, 15).map((rev, idx) => (
+                        <div
+                          key={`${rev.fileId}-${rev.revisionId}`}
+                          className="flex items-center justify-between gap-2 rounded-md border border-zinc-800/70 bg-zinc-900/60 px-2 py-1.5 text-[11px]"
+                        >
+                          <div className="min-w-0 truncate text-zinc-300">
+                            {rev.modifiedTime
+                              ? new Date(rev.modifiedTime).toLocaleString([], {
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })
+                              : "Unknown time"}
+                            {idx === 0 && (
+                              <span className="ml-1.5 text-[10px] text-zinc-500">
+                                (latest)
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onRestoreRevision(rev)}
+                            disabled={syncStatus === "syncing"}
+                            className="shrink-0 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
+                          >
+                            Restore
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex items-center justify-between gap-3">
