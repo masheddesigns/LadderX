@@ -84,8 +84,38 @@ export function mergeResumeIntoMasterProfile(
   const existingProjKeys = new Set(
     current.projects.map((p) => p.name.trim().toLowerCase())
   );
-  const importedProjs = (resume.projects || []).filter(
-    (p) => !existingProjKeys.has(p.name.trim().toLowerCase())
+  const customProjectItems = (resume.customSections ?? [])
+    .filter((cs) => /project/i.test(cs.title || ""))
+    .flatMap((cs, csIdx) =>
+      (cs.items || [])
+        .map((raw, itemIdx) => {
+          const text = raw.trim();
+          if (!text) return null;
+          const colonIdx = text.indexOf(":");
+          const dashIdx = text.indexOf(" - ");
+          const splitIdx =
+            colonIdx > 0 && colonIdx < 60
+              ? colonIdx
+              : dashIdx > 0 && dashIdx < 60
+                ? dashIdx
+                : -1;
+          const name =
+            splitIdx > 0 ? text.slice(0, splitIdx).trim() : text.slice(0, 60);
+          const description =
+            splitIdx > 0 ? text.slice(splitIdx + (colonIdx === splitIdx ? 1 : 3)).trim() : text;
+          return {
+            id: `mp-cs-proj-${csIdx}-${itemIdx}-${Date.now()}`,
+            name,
+            description,
+            linkLabel: "Link",
+            linkUrl: "",
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+    );
+
+  const importedProjs = [...(resume.projects || []), ...customProjectItems].filter(
+    (p) => p.name.trim() && !existingProjKeys.has(p.name.trim().toLowerCase())
   );
 
   const existingEduKeys = new Set(
@@ -126,6 +156,19 @@ export function mergeResumeIntoMasterProfile(
     certifications: [...current.certifications, ...importedCerts],
     updatedAt: new Date().toISOString(),
   };
+}
+
+/**
+ * Merges all resumes in the workspace into MasterProfile without duplicates.
+ */
+export function mergeAllResumesIntoMasterProfile(
+  current: MasterProfile,
+  resumes: ResumeDocument[]
+): MasterProfile {
+  return resumes.reduce(
+    (acc, resume) => mergeResumeIntoMasterProfile(acc, resume),
+    current
+  );
 }
 
 /**

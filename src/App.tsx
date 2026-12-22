@@ -48,7 +48,7 @@ import { ResumesView } from "./components/ResumesView";
 import { ProfileView } from "./components/ProfileView";
 import {
   createEmptyMasterProfile,
-  mergeResumeIntoMasterProfile,
+  mergeAllResumesIntoMasterProfile,
 } from "./utils/profileGapAnalysis";
 import {
   ApplicationModal,
@@ -115,8 +115,10 @@ export default function App() {
       // ignore storage errors
     }
     const base = createEmptyMasterProfile();
-    const firstResume = loadJson<ResumeDocument[]>(RESUMES_KEY, [])[0];
-    return firstResume ? mergeResumeIntoMasterProfile(base, firstResume) : base;
+    const existingResumes = loadJson<ResumeDocument[]>(RESUMES_KEY, []);
+    return existingResumes.length > 0
+      ? mergeAllResumesIntoMasterProfile(base, existingResumes)
+      : base;
   });
 
   const [tab, setTab] = useState<Tab>("dashboard");
@@ -390,6 +392,14 @@ export default function App() {
         ...createEmptyMasterProfile(),
         ...cloudProfile,
       });
+    } else if (cloudResumes.length > 0) {
+      setMasterProfile((prev) =>
+        prev.skills.length === 0 &&
+        prev.projects.length === 0 &&
+        prev.experience.length === 0
+          ? mergeAllResumesIntoMasterProfile(prev, cloudResumes)
+          : prev
+      );
     }
     try {
       localStorage.setItem(

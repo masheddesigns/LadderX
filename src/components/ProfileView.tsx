@@ -25,6 +25,7 @@ import type {
 } from "../types";
 import {
   analyzeProfileGaps,
+  mergeAllResumesIntoMasterProfile,
   mergeResumeIntoMasterProfile,
 } from "../utils/profileGapAnalysis";
 
@@ -97,6 +98,15 @@ export function ProfileView({
     const merged = mergeResumeIntoMasterProfile(profile, target);
     onChangeProfile(merged);
     showNotice(`Imported details from "${target.name}" without duplicates.`);
+  };
+
+  const handleImportAllResumes = () => {
+    if (resumes.length === 0) return;
+    const merged = mergeAllResumesIntoMasterProfile(profile, resumes);
+    onChangeProfile(merged);
+    showNotice(
+      `Imported skills, projects, and experience from all ${resumes.length} resumes.`
+    );
   };
 
   const handlePush = () => {
@@ -231,8 +241,19 @@ export function ProfileView({
                 title="Merge skills, experience, and projects from the selected resume"
               >
                 <Upload className="h-3.5 w-3.5 text-indigo-400" />
-                Import from Resume
+                Import Selected
               </button>
+              {resumes.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleImportAllResumes}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/20"
+                  title="Merge projects, skills, and experience from all your resumes"
+                >
+                  <Upload className="h-3.5 w-3.5 text-emerald-400" />
+                  Import All ({resumes.length})
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handlePush}
