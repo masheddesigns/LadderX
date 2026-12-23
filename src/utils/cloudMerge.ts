@@ -162,7 +162,6 @@ export function mergeCloudAndLocal(
   }
 
   // 1. Merge Applications (by id, then company+position+dateApplied)
-  const appById = new Map<string, JobApplication>();
   const localAliveApps = local.applications.filter(
     (a) => !isDeletedByTombstone(a.id, localTs, tombstoneMap)
   );
@@ -173,22 +172,23 @@ export function mergeCloudAndLocal(
   const primaryApps = localIsNewer ? localAliveApps : cloudAliveApps;
   const secondaryApps = localIsNewer ? cloudAliveApps : localAliveApps;
 
+  const secondaryById = new Map<string, JobApplication>();
   const secondaryByKey = new Map<string, JobApplication>();
   for (const a of secondaryApps) {
-    appById.set(a.id, a);
+    secondaryById.set(a.id, a);
     const k = `${a.company.trim().toLowerCase()}::${a.position.trim().toLowerCase()}::${a.dateApplied}`;
     secondaryByKey.set(k, a);
   }
 
+  const matchedSecondaryIds = new Set<string>();
+  const orderedPrimary: JobApplication[] = [];
   for (const a of primaryApps) {
-    const existingById = appById.get(a.id);
+    const existingById = secondaryById.get(a.id);
     const k = `${a.company.trim().toLowerCase()}::${a.position.trim().toLowerCase()}::${a.dateApplied}`;
     const existingByKey = existingById ?? secondaryByKey.get(k);
-    if (existingByKey && existingByKey.id !== a.id) {
-      appById.delete(existingByKey.id);
-    }
     if (existingByKey) {
-      appById.set(a.id, {
+      matchedSecondaryIds.add(existingByKey.id);
+      orderedPrimary.push({
         ...existingByKey,
         ...a,
         jdNotes: a.jdNotes?.trim() ? a.jdNotes : existingByKey.jdNotes,
@@ -200,10 +200,13 @@ export function mergeCloudAndLocal(
           : existingByKey.applicationUrl,
       });
     } else {
-      appById.set(a.id, a);
+      orderedPrimary.push(a);
     }
   }
-  const mergedApps = Array.from(appById.values());
+  const unmatchedSecondary = secondaryApps.filter(
+    (a) => !matchedSecondaryIds.has(a.id)
+  );
+  const mergedApps = [...orderedPrimary, ...unmatchedSecondary];
 
   // 2. Merge Resumes (by id, preferring newer updatedAt)
   const resumeMap = new Map<string, ResumeDocument>();
