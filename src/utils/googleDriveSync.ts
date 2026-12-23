@@ -11,11 +11,17 @@ export interface GoogleUserProfile {
   picture?: string;
 }
 
+export interface DeletedTombstone {
+  id: string;
+  deletedAt: string;
+}
+
 export interface LadderXCloudPayload {
   applications: JobApplication[];
   resumes: ResumeDocument[];
   watchlist: TargetCompany[];
   masterProfile?: MasterProfile;
+  deletedTombstones?: DeletedTombstone[];
   updatedAt: string;
 }
 

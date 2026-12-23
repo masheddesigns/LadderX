@@ -37,9 +37,11 @@ import {
   loadStoredGoogleToken,
   requestGoogleAccessToken,
   saveToGoogleDrive,
+  type DeletedTombstone,
   type DriveRevisionInfo,
   type GoogleUserProfile,
 } from "./utils/googleDriveSync";
+import { mergeCloudAndLocal, pruneTombstones } from "./utils/cloudMerge";
 import { DashboardView } from "./components/DashboardView";
 import { TableView } from "./components/TableView";
 import { BoardView } from "./components/BoardView";
@@ -76,6 +78,7 @@ const APPS_KEY = "ladderx_apps_v2";
 const RESUMES_KEY = "ladderx_resumes_v2";
 const WATCHLIST_KEY = "ladderx_watchlist_v2";
 const MASTER_PROFILE_KEY = "ladderx_master_profile_v1";
+const TOMBSTONES_KEY = "ladderx_deleted_tombstones_v1";
 
 type Tab = "dashboard" | "table" | "board" | "watchlist" | "resumes" | "profile";
 
@@ -255,6 +258,9 @@ export default function App() {
   const hasMountedTimestampRef = useRef(false);
   const skipNextTimestampUpdate = useRef(false);
   const syncInFlightRef = useRef(false);
+  const [deletedTombstones, setDeletedTombstones] = useState<
+    DeletedTombstone[]
+  >(() => pruneTombstones(loadJson<DeletedTombstone[]>(TOMBSTONES_KEY, [])));
   const lastPullCheckRef = useRef(0);
   const googleTokenRef = useRef(googleToken);
   googleTokenRef.current = googleToken;
@@ -263,8 +269,15 @@ export default function App() {
     resumes,
     watchlist,
     masterProfile,
+    deletedTombstones,
   });
-  latestDataRef.current = { applications, resumes, watchlist, masterProfile };
+  latestDataRef.current = {
+    applications,
+    resumes,
+    watchlist,
+    masterProfile,
+    deletedTombstones,
+  };
 
   useEffect(() => {
     const loadShare = async () => {
@@ -359,6 +372,24 @@ export default function App() {
   }, [masterProfile]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(deletedTombstones));
+    } catch {
+      // ignore storage errors
+    }
+  }, [deletedTombstones]);
+
+  const recordDeletedIds = (ids: string[]) => {
+    const nowIso = new Date().toISOString();
+    setDeletedTombstones((prev) =>
+      pruneTombstones([
+        ...prev,
+        ...ids.map((id) => ({ id, deletedAt: nowIso })),
+      ])
+    );
+  };
+
+  useEffect(() => {
     if (!hasMountedTimestampRef.current) {
       hasMountedTimestampRef.current = true;
       return;
@@ -382,13 +413,17 @@ export default function App() {
     cloudResumes: ResumeDocument[],
     cloudWatchlist: TargetCompany[],
     cloudUpdatedAt?: string,
-    cloudProfile?: MasterProfile
+    cloudProfile?: MasterProfile,
+    cloudTombstones?: DeletedTombstone[]
   ) => {
     skipNextAutoSync.current = true;
     skipNextTimestampUpdate.current = true;
     setApplications(cloudApps);
     setResumes(cloudResumes);
     setWatchlist(cloudWatchlist);
+    if (cloudTombstones) {
+      setDeletedTombstones(pruneTombstones(cloudTombstones));
+    }
     if (cloudProfile) {
       setMasterProfile({
         ...createEmptyMasterProfile(),
@@ -427,17 +462,28 @@ export default function App() {
     setSyncStatus("error");
   };
 
-  const performDriveSave = async (token: string) => {
+  const performDriveSave = async (
+    token: string,
+    overrideData?: {
+      applications: JobApplication[];
+      resumes: ResumeDocument[];
+      watchlist: TargetCompany[];
+      masterProfile: MasterProfile;
+      deletedTombstones: DeletedTombstone[];
+      updatedAt?: string;
+    }
+  ) => {
     setSyncStatus("syncing");
     setSyncError("");
-    const nowIso = new Date().toISOString();
-    const current = latestDataRef.current;
+    const nowIso = overrideData?.updatedAt || new Date().toISOString();
+    const current = overrideData ?? latestDataRef.current;
     try {
       await saveToGoogleDrive(token, {
         applications: current.applications,
         resumes: current.resumes,
         watchlist: current.watchlist,
         masterProfile: current.masterProfile,
+        deletedTombstones: current.deletedTombstones,
         updatedAt: nowIso,
       });
       try {
@@ -642,25 +688,57 @@ export default function App() {
       const cloudWatchlist = Array.isArray(cloud.watchlist)
         ? cloud.watchlist
         : [];
+      const cloudTombstones = Array.isArray(cloud.deletedTombstones)
+        ? cloud.deletedTombstones
+        : [];
 
-      const dataMatches =
-        cloudApps.length === current.applications.length &&
-        cloudResumes.length === current.resumes.length &&
-        cloudWatchlist.length === current.watchlist.length &&
-        JSON.stringify({
-          a: cloudApps,
-          r: cloudResumes,
-          w: cloudWatchlist,
-          p: cloud.masterProfile ?? null,
-        }) ===
-          JSON.stringify({
-            a: current.applications,
-            r: current.resumes,
-            w: current.watchlist,
-            p: current.masterProfile ? current.masterProfile : null,
-          });
+      if (localEmpty) {
+        applyCloudBackup(
+          cloudApps,
+          cloudResumes,
+          cloudWatchlist,
+          cloud.updatedAt,
+          cloud.masterProfile,
+          cloudTombstones
+        );
+        setCloudBackupInfo({
+          applications: cloudApps.length,
+          resumes: cloudResumes.length,
+          watchlist: cloudWatchlist.length,
+          updatedAt: cloud.updatedAt || "",
+          inSync: true,
+        });
+        return;
+      }
 
-      if (dataMatches) {
+      let localUpdatedAt = "";
+      try {
+        localUpdatedAt =
+          localStorage.getItem("ladderx_local_updated_at") || "";
+      } catch {
+        // ignore storage errors
+      }
+
+      const { merged, changedLocal, changedCloud } = mergeCloudAndLocal(
+        {
+          applications: current.applications,
+          resumes: current.resumes,
+          watchlist: current.watchlist,
+          masterProfile: current.masterProfile,
+          deletedTombstones: current.deletedTombstones,
+          updatedAt: localUpdatedAt,
+        },
+        {
+          applications: cloudApps,
+          resumes: cloudResumes,
+          watchlist: cloudWatchlist,
+          masterProfile: cloud.masterProfile,
+          deletedTombstones: cloudTombstones,
+          updatedAt: cloud.updatedAt,
+        }
+      );
+
+      if (!changedLocal && !changedCloud) {
         setSyncStatus("synced");
         setLastSyncedAt(formatSyncTime());
         setCloudBackupInfo({
@@ -673,107 +751,29 @@ export default function App() {
         return;
       }
 
-      setCloudBackupInfo({
-        applications: cloudApps.length,
-        resumes: cloudResumes.length,
-        watchlist: cloudWatchlist.length,
-        updatedAt: cloud.updatedAt || "",
-        inSync: false,
-      });
-
-      let localTs = Number.NaN;
-      try {
-        localTs = Date.parse(
-          localStorage.getItem("ladderx_local_updated_at") || ""
-        );
-      } catch {
-        // ignore storage errors
-      }
-      const cloudTs = Date.parse(cloud.updatedAt || "");
-
-      if (localEmpty) {
+      if (changedLocal) {
         applyCloudBackup(
-          cloudApps,
-          cloudResumes,
-          cloudWatchlist,
-          cloud.updatedAt,
-          cloud.masterProfile
+          merged.applications,
+          merged.resumes,
+          merged.watchlist,
+          merged.updatedAt,
+          merged.masterProfile,
+          merged.deletedTombstones
         );
-        setCloudBackupInfo({
-          applications: cloudApps.length,
-          resumes: cloudResumes.length,
-          watchlist: cloudWatchlist.length,
-          updatedAt: cloud.updatedAt || "",
-          inSync: true,
-        });
-        return;
       }
 
-      if (
-        Number.isFinite(cloudTs) &&
-        (!Number.isFinite(localTs) || cloudTs > localTs)
-      ) {
-        if (!options.interactive || options.wasReconnecting) {
-          applyCloudBackup(
-            cloudApps,
-            cloudResumes,
-            cloudWatchlist,
-            cloud.updatedAt,
-            cloud.masterProfile
-          );
-          setCloudBackupInfo({
-            applications: cloudApps.length,
-            resumes: cloudResumes.length,
-            watchlist: cloudWatchlist.length,
-            updatedAt: cloud.updatedAt || "",
-            inSync: true,
-          });
-          return;
-        }
-      } else if (
-        Number.isFinite(localTs) &&
-        Number.isFinite(cloudTs) &&
-        localTs > cloudTs
-      ) {
-        await performDriveSave(token);
-        return;
-      }
-
-      if (!options.interactive) {
-        setSyncStatus("synced");
-        return;
-      }
-
-      const cloudWhen = cloud.updatedAt
-        ? new Date(cloud.updatedAt).toLocaleString([], {
-            month: "short",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          })
-        : "earlier";
-
-      const shouldLoadCloud = window.confirm(
-        `Found Google Drive backup (${cloudResumes.length} resumes, ${cloudApps.length} apps, saved ${cloudWhen}).\n\nOK = Load Drive backup\nCancel = Keep local (${current.resumes.length} resumes, ${current.applications.length} apps) & update Drive`
-      );
-
-      if (shouldLoadCloud) {
-        applyCloudBackup(
-          cloudApps,
-          cloudResumes,
-          cloudWatchlist,
-          cloud.updatedAt,
-          cloud.masterProfile
-        );
-        setCloudBackupInfo({
-          applications: cloudApps.length,
-          resumes: cloudResumes.length,
-          watchlist: cloudWatchlist.length,
-          updatedAt: cloud.updatedAt || "",
-          inSync: true,
-        });
+      if (changedCloud) {
+        await performDriveSave(token, merged);
       } else {
-        await performDriveSave(token);
+        setSyncStatus("synced");
+        setLastSyncedAt(formatSyncTime());
+        setCloudBackupInfo({
+          applications: merged.applications.length,
+          resumes: merged.resumes.length,
+          watchlist: merged.watchlist.length,
+          updatedAt: merged.updatedAt || "",
+          inSync: true,
+        });
       }
     } catch (err) {
       handleDriveError(err, "Google Drive sync failed");
@@ -967,6 +967,7 @@ export default function App() {
 
   const handleBulkDelete = (ids: string[]) => {
     const idSet = new Set(ids);
+    recordDeletedIds(ids);
     setApplications((prev) => prev.filter((p) => !idSet.has(p.id)));
   };
 
@@ -994,6 +995,7 @@ export default function App() {
   }, [autoExpireDays]);
 
   const handleDelete = (id: string) => {
+    recordDeletedIds([id]);
     setApplications((prev) => prev.filter((p) => p.id !== id));
   };
 
@@ -1007,6 +1009,7 @@ export default function App() {
   };
 
   const handleDeleteResume = (id: string) => {
+    recordDeletedIds([id]);
     setResumes((prev) => prev.filter((r) => r.id !== id));
   };
 
@@ -1573,9 +1576,10 @@ export default function App() {
                     )
                   );
                 }}
-                onDelete={(id) =>
-                  setWatchlist((prev) => prev.filter((c) => c.id !== id))
-                }
+                onDelete={(id) => {
+                  recordDeletedIds([id]);
+                  setWatchlist((prev) => prev.filter((c) => c.id !== id));
+                }}
                 onLogApplication={handleLogFromWatchlist}
               />
             )}
