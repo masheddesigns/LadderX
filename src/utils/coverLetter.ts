@@ -1,5 +1,6 @@
-import type { ResumeDocument } from "../types";
+import type { MasterProfile, ResumeDocument } from "../types";
 import { evaluateAtsScore } from "./atsScorer";
+import { masterProfileToResume } from "./profileGapAnalysis";
 
 export type CoverLetterTone =
   | "impact"
@@ -9,6 +10,7 @@ export type CoverLetterTone =
 
 export interface CoverLetterInput {
   resume: ResumeDocument;
+  masterProfile?: MasterProfile;
   company: string;
   role: string;
   hiringManager: string;
@@ -74,32 +76,65 @@ function articleFor(phrase: string): "a" | "an" {
   return /^[aeiou]/i.test(phrase.trim()) ? "an" : "a";
 }
 
+function detectJdFocusPhrase(jdText: string): string {
+  const t = jdText.toLowerCase();
+  const focuses: string[] = [];
+  if (/\b(ai|llm|agent|genai|midjourney|generative)\b/.test(t))
+    focuses.push("AI-native product workflows");
+  if (/\b(design system|design tokens|component library)\b/.test(t))
+    focuses.push("scalable design systems");
+  if (/\b(b2b|saas|erp|enterprise)\b/.test(t))
+    focuses.push("B2B SaaS workflows");
+  if (/\b(mobile|ios|android|flutter|react native)\b/.test(t))
+    focuses.push("mobile & cross-platform UX");
+  if (/\b(ad creative|performance marketing|paid social|meta|tiktok)\b/.test(t))
+    focuses.push("high-velocity ad creative & iteration");
+  if (/\b(fintech|e-commerce|shopping|consumer)\b/.test(t))
+    focuses.push("consumer conversion & clarity");
+  return focuses.slice(0, 2).join(" and ");
+}
+
 function pickTopBullets(
   resume: ResumeDocument,
   matchedKeywords: string[],
-  limit = 3
+  limit = 3,
+  masterProfile?: MasterProfile
 ): string[] {
-  const expBullets = resume.experience.flatMap((e) =>
+  const expSource = [
+    ...(resume.experience || []),
+    ...(masterProfile?.experience || []),
+  ];
+  const expBullets = expSource.flatMap((e) =>
     (e.bullets || []).map((b) => ({
       text: cleanBullet(b),
       context: `${e.role} ${e.company}`,
     }))
   );
-  const projectBullets = (resume.projects || [])
+  const projectSource = [
+    ...(resume.projects || []),
+    ...(masterProfile?.projects || []),
+  ];
+  const projectBullets = projectSource
     .filter((p) => p.name.trim() && p.description.trim())
     .map((p) => ({
       text: cleanBullet(`${p.name.trim()} — ${p.description.trim()}`),
       context: p.name,
     }));
+  const achievementBullets = (masterProfile?.achievements || []).map((a) => ({
+    text: cleanBullet(a),
+    context: "achievement",
+  }));
 
   const seen = new Set<string>();
-  const all = [...expBullets, ...projectBullets].filter((item) => {
-    if (!item.text || item.text.length < 18) return false;
-    const key = item.text.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const all = [...expBullets, ...projectBullets, ...achievementBullets].filter(
+    (item) => {
+      if (!item.text || item.text.length < 18) return false;
+      const key = item.text.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }
+  );
 
   const scored = all.map((item) => {
     const lower = `${item.text} ${item.context}`.toLowerCase();
@@ -118,10 +153,21 @@ function pickTopBullets(
 export function buildCoverLetter(
   input: CoverLetterInput
 ): GeneratedCoverLetter {
-  const { resume, company, role, hiringManager, companyHook, jdText, tone } =
-    input;
-  const name = resume.fullName.trim() || "Candidate";
-  const headline = formatHeadline(resume.headline);
+  const {
+    resume,
+    masterProfile,
+    company,
+    role,
+    hiringManager,
+    companyHook,
+    jdText,
+    tone,
+  } = input;
+  const name =
+    resume.fullName.trim() || masterProfile?.fullName?.trim() || "Candidate";
+  const headline = formatHeadline(
+    resume.headline || masterProfile?.headline || ""
+  );
   const article = articleFor(headline);
   const targetCompany = company.trim() || "your team";
   const targetRole =
@@ -130,15 +176,32 @@ export function buildCoverLetter(
     ? `Dear ${hiringManager.trim()},`
     : `Dear ${targetCompany} Hiring Team,`;
 
-  const ats = evaluateAtsScore(resume, jdText);
-  const matched = ats.matchedKeywords.filter(
+  const atsResume = evaluateAtsScore(resume, jdText);
+  const atsProfile = masterProfile
+    ? evaluateAtsScore(masterProfileToResume(masterProfile), jdText)
+    : null;
+  const combinedMatched = Array.from(
+    new Set([
+      ...atsResume.matchedKeywords,
+      ...(atsProfile?.matchedKeywords ?? []),
+    ])
+  );
+  const matched = combinedMatched.filter(
     (k) => !GENERIC_COVER_WORDS.has(k.toLowerCase())
   );
-  const bullets = pickTopBullets(resume, matched, tone === "referral" ? 2 : 3);
+  const bullets = pickTopBullets(
+    resume,
+    matched,
+    tone === "referral" ? 2 : 3,
+    masterProfile
+  );
   const skillsLine = matched.slice(0, 5).join(", ");
+  const jdFocus = detectJdFocusPhrase(jdText);
   const hook = companyHook.trim()
     ? ` ${companyHook.trim().replace(/\.$/, "")}.`
-    : "";
+    : jdFocus
+      ? ` The focus on ${jdFocus} matches the exact problems I love solving.`
+      : "";
 
   const links = [
     resume.portfolioUrl.trim() && `Portfolio: ${resume.portfolioUrl.trim()}`,
@@ -211,25 +274,31 @@ export function buildCoverLetter(
 
 export function buildInterviewPrepNotes(input: {
   resume: ResumeDocument;
+  masterProfile?: MasterProfile;
   company: string;
   role: string;
   jdText: string;
   salary?: string;
 }): string {
-  const { resume, company, role, jdText, salary } = input;
+  const { resume, masterProfile, company, role, jdText, salary } = input;
   const targetCompany = company.trim() || "this company";
   const targetRole = (role.trim() || "this role").replace(/\s+role$/i, "");
-  const headline = formatHeadline(resume.headline);
+  const headline = formatHeadline(
+    resume.headline || masterProfile?.headline || ""
+  );
   const article = articleFor(headline);
 
-  const ats = evaluateAtsScore(resume, jdText);
+  const ats = evaluateAtsScore(
+    masterProfile ? masterProfileToResume(masterProfile) : resume,
+    jdText
+  );
   const matched = ats.matchedKeywords
     .filter((k) => !GENERIC_COVER_WORDS.has(k.toLowerCase()))
     .slice(0, 6);
   const missing = ats.missingKeywords
     .filter((k) => !GENERIC_COVER_WORDS.has(k.toLowerCase()))
     .slice(0, 5);
-  const topProof = pickTopBullets(resume, matched, 3);
+  const topProof = pickTopBullets(resume, matched, 3, masterProfile);
 
   const lines: string[] = [
     `=== INTERVIEW PREP: ${targetCompany} — ${targetRole} ===`,

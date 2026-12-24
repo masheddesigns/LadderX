@@ -25,6 +25,7 @@ import {
   type ApplicationStatus,
   type ApplicationTier,
   type JobApplication,
+  type MasterProfile,
   type ResumeDocument,
 } from "../types";
 import {
@@ -48,6 +49,7 @@ export interface PasteImportPayload {
 interface ApplicationModalProps {
   initial?: JobApplication | null;
   resumes: ResumeDocument[];
+  masterProfile?: MasterProfile;
   existingApplications?: JobApplication[];
   isNew?: boolean;
   initialPastePayload?: PasteImportPayload | null;
@@ -68,6 +70,7 @@ function addDays(dateStr: string, days: number): string {
 export function ApplicationModal({
   initial,
   resumes,
+  masterProfile,
   existingApplications = [],
   isNew = false,
   initialPastePayload,
@@ -1050,6 +1053,7 @@ export function ApplicationModal({
                         if (!chosen) return;
                         const prep = buildInterviewPrepNotes({
                           resume: chosen,
+                          masterProfile,
                           company: form.company,
                           role: form.position,
                           jdText: form.jdNotes,
@@ -1196,6 +1200,7 @@ export function ApplicationModal({
         {coverStudioOpen && (
           <CoverLetterModal
             resumes={resumes}
+            masterProfile={masterProfile}
             initialResumeId={form.resumeId}
             initialCompany={form.company}
             initialRole={form.position}

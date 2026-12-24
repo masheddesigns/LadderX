@@ -1775,6 +1775,7 @@ export default function App() {
           <ApplicationModal
             initial={editing}
             resumes={resumes}
+            masterProfile={masterProfile}
             existingApplications={applications}
             isNew={isCreating || isNewDraft}
             initialPastePayload={globalPastePayload}

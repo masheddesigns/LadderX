@@ -9,7 +9,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import type { ResumeDocument } from "../types";
+import type { MasterProfile, ResumeDocument } from "../types";
 import {
   buildCoverLetter,
   downloadCoverLetterPdf,
@@ -18,6 +18,7 @@ import {
 
 interface CoverLetterModalProps {
   resumes: ResumeDocument[];
+  masterProfile?: MasterProfile;
   initialResumeId?: string;
   initialCompany?: string;
   initialRole?: string;
@@ -35,6 +36,7 @@ const TONES: { id: CoverLetterTone; label: string; desc: string }[] = [
 
 export function CoverLetterModal({
   resumes,
+  masterProfile,
   initialResumeId,
   initialCompany = "",
   initialRole = "",
@@ -63,6 +65,7 @@ export function CoverLetterModal({
   const generated = activeResume
     ? buildCoverLetter({
         resume: activeResume,
+        masterProfile,
         company,
         role,
         hiringManager,
