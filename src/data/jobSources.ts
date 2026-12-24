@@ -21,6 +21,7 @@ export const JOB_SOURCE_GROUPS: JobSourceGroup[] = [
       { value: "Indeed", keywords: ["indeed"] },
       { value: "Glassdoor", keywords: ["glassdoor"] },
       { value: "Y Combinator", keywords: ["ycombinator", "workatastartup", "yc"] },
+      { value: "Arc.dev", keywords: ["arc.dev", "arc exclusive"] },
     ],
   },
   {
