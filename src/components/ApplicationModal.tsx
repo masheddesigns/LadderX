@@ -36,6 +36,7 @@ import {
 } from "../utils/applicationParser";
 import { analyzeJobDescription, type JdAnalysis } from "../utils/jdScorer";
 import { generateOutreachNote } from "../utils/outreach";
+import { buildInterviewPrepNotes } from "../utils/coverLetter";
 import { CoverLetterModal } from "./CoverLetterModal";
 
 export interface PasteImportPayload {
@@ -1039,15 +1040,44 @@ export function ApplicationModal({
                   )}
                 </button>
                 {resumes.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setCoverStudioOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/25"
-                    title="Open Cover Letter Studio pre-filled for this role"
-                  >
-                    <FileSignature className="h-3 w-3" />
-                    Cover Letter
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const chosen =
+                          resumes.find((r) => r.id === form.resumeId) ??
+                          resumes[0];
+                        if (!chosen) return;
+                        const prep = buildInterviewPrepNotes({
+                          resume: chosen,
+                          company: form.company,
+                          role: form.position,
+                          jdText: form.jdNotes,
+                          salary: form.salary,
+                        });
+                        setForm((prev) => ({
+                          ...prev,
+                          outreachNote: prev.outreachNote.trim()
+                            ? `${prev.outreachNote.trim()}\n\n${prep}`
+                            : prep,
+                        }));
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25"
+                      title="Generate tailored 30s pitch, case studies, gap focus, and questions"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      Interview Prep
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCoverStudioOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/25"
+                      title="Open Cover Letter Studio pre-filled for this role"
+                    >
+                      <FileSignature className="h-3 w-3" />
+                      Cover Letter
+                    </button>
+                  </>
                 )}
               </div>
             </div>

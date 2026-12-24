@@ -24,11 +24,54 @@ export interface GeneratedCoverLetter {
   wordCount: number;
 }
 
+const GENERIC_COVER_WORDS = new Set([
+  "complex",
+  "business",
+  "various",
+  "several",
+  "strong",
+  "effective",
+  "proven",
+  "good",
+  "great",
+  "ability",
+  "ensure",
+  "understanding",
+  "working",
+  "knowledge",
+  "relevant",
+  "minimum",
+  "preferred",
+  "mandatory",
+  "standard",
+  "everyday",
+  "present",
+  "internal",
+]);
+
 function cleanBullet(raw: string): string {
-  return raw
+  const cleaned = raw
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
-    .replace(/^[^·•]+·\s*/, "")
+    .replace(/^[•\-*\s]+/, "")
+    .replace(/\s*[·•]\s*/g, " — ")
+    .replace(/\s+/g, " ")
     .trim();
+  if (!cleaned) return "";
+  const capitalized = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  return /[.!?]$/.test(capitalized) ? capitalized : `${capitalized}.`;
+}
+
+function formatHeadline(rawHeadline: string): string {
+  const trimmed = rawHeadline.trim();
+  if (!trimmed) return "Product Designer & Builder";
+  if (trimmed.includes("|") && trimmed.length > 48) {
+    return trimmed.split("|")[0].trim();
+  }
+  return trimmed;
+}
+
+function articleFor(phrase: string): "a" | "an" {
+  return /^[aeiou]/i.test(phrase.trim()) ? "an" : "a";
 }
 
 function pickTopBullets(
@@ -36,22 +79,40 @@ function pickTopBullets(
   matchedKeywords: string[],
   limit = 3
 ): string[] {
-  const all = resume.experience
-    .flatMap((e) => e.bullets.map((b) => cleanBullet(b)))
-    .filter(Boolean);
+  const expBullets = resume.experience.flatMap((e) =>
+    (e.bullets || []).map((b) => ({
+      text: cleanBullet(b),
+      context: `${e.role} ${e.company}`,
+    }))
+  );
+  const projectBullets = (resume.projects || [])
+    .filter((p) => p.name.trim() && p.description.trim())
+    .map((p) => ({
+      text: cleanBullet(`${p.name.trim()} — ${p.description.trim()}`),
+      context: p.name,
+    }));
 
-  const scored = all.map((b) => {
-    const lower = b.toLowerCase();
+  const seen = new Set<string>();
+  const all = [...expBullets, ...projectBullets].filter((item) => {
+    if (!item.text || item.text.length < 18) return false;
+    const key = item.text.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  const scored = all.map((item) => {
+    const lower = `${item.text} ${item.context}`.toLowerCase();
     let score = 0;
-    if (/(\d+%|\$\d+|\d+\+|\d+x|\d+k|\d+m)/i.test(b)) score += 3;
+    if (/(\d+%|\$\d+|\d+\+|\d+x|\d+k|\d+m|★)/i.test(item.text)) score += 3;
     for (const kw of matchedKeywords) {
       if (lower.includes(kw.toLowerCase())) score += 2;
     }
-    return { b, score };
+    return { text: item.text, score };
   });
 
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, limit).map((s) => s.b);
+  return scored.slice(0, limit).map((s) => s.text);
 }
 
 export function buildCoverLetter(
@@ -60,17 +121,21 @@ export function buildCoverLetter(
   const { resume, company, role, hiringManager, companyHook, jdText, tone } =
     input;
   const name = resume.fullName.trim() || "Candidate";
-  const headline = resume.headline.trim();
+  const headline = formatHeadline(resume.headline);
+  const article = articleFor(headline);
   const targetCompany = company.trim() || "your team";
-  const targetRole = role.trim() || headline || "this role";
+  const targetRole =
+    (role.trim() || headline || "this").replace(/\s+role$/i, "");
   const greeting = hiringManager.trim()
     ? `Dear ${hiringManager.trim()},`
     : `Dear ${targetCompany} Hiring Team,`;
 
   const ats = evaluateAtsScore(resume, jdText);
-  const matched = ats.matchedKeywords;
+  const matched = ats.matchedKeywords.filter(
+    (k) => !GENERIC_COVER_WORDS.has(k.toLowerCase())
+  );
   const bullets = pickTopBullets(resume, matched, tone === "referral" ? 2 : 3);
-  const skillsLine = matched.slice(0, 6).join(", ");
+  const skillsLine = matched.slice(0, 5).join(", ");
   const hook = companyHook.trim()
     ? ` ${companyHook.trim().replace(/\.$/, "")}.`
     : "";
@@ -86,48 +151,48 @@ export function buildCoverLetter(
   if (tone === "startup") {
     paragraphs = [
       greeting,
-      `I'm applying for the ${targetRole} role at ${targetCompany}.${hook} I'm a ${headline || "builder"} who ships fast, owns outcomes end-to-end, and turns ambiguous problems into measurable product results.`,
+      `I'm applying for the ${targetRole} role at ${targetCompany}.${hook} As ${article} ${headline}, I work end-to-end—from problem framing and interaction architecture to shipping production UI and validating with real users.`,
       bullets.length > 0
-        ? `A few highlights most relevant to ${targetCompany}:\n${bullets.map((b) => `• ${b}`).join("\n")}`
-        : `Across my recent work, I've focused on delivering high-craft, production-ready outcomes${skillsLine ? ` using ${skillsLine}` : ""}.`,
+        ? `Here are a few shipped outcomes most relevant to ${targetCompany}:\n${bullets.map((b) => `• ${b}`).join("\n")}`
+        : `Across my recent products, I've owned the full design-to-launch loop${skillsLine ? ` across ${skillsLine}` : ""} with a strong bias for speed and craft.`,
       skillsLine
-        ? `My core toolkit aligns directly with what you're looking for (${skillsLine}), and I'd love to bring that same speed and ownership to ${targetCompany}.`
-        : `I'd love to bring this same speed and ownership to ${targetCompany}.`,
+        ? `My day-to-day toolkit maps directly to what ${targetCompany} needs (${skillsLine}), and I'm comfortable owning ambiguous product surfaces from day one.`
+        : `I thrive in fast-moving teams where designers own outcomes end to end, and I'd love to bring that same momentum to ${targetCompany}.`,
       `Best,\n${name}${links.length ? `\n${links.join(" · ")}` : ""}`,
     ];
   } else if (tone === "executive") {
     paragraphs = [
       greeting,
-      `I am writing to express my strong interest in the ${targetRole} position at ${targetCompany}.${hook} With a track record of leading complex initiatives and aligning cross-functional teams around measurable business outcomes, I am excited about the opportunity to contribute at scale.`,
+      `I am writing to express my interest in the ${targetRole} position at ${targetCompany}.${hook} As ${article} ${headline}, I partner closely with product and engineering leaders to turn complex workflows into scalable, high-adoption experiences.`,
       bullets.length > 0
-        ? `Selected leadership and delivery outcomes:\n${bullets.map((b) => `• ${b}`).join("\n")}`
-        : `My background spans strategy, execution, and mentoring teams to deliver reliable, high-impact results.`,
+        ? `Selected delivery and impact highlights:\n${bullets.map((b) => `• ${b}`).join("\n")}`
+        : `My experience spans design systems, cross-functional alignment, and measurable product execution at scale.`,
       skillsLine
-        ? `In particular, my experience across ${skillsLine} positions me to make an immediate impact on ${targetCompany}'s roadmap.`
-        : `I welcome the opportunity to discuss how my experience aligns with ${targetCompany}'s upcoming priorities.`,
+        ? `With deep hands-on experience in ${skillsLine}, I can contribute immediately to ${targetCompany}'s product roadmap and design quality bar.`
+        : `I welcome the opportunity to discuss how my background aligns with ${targetCompany}'s upcoming product priorities.`,
       `Thank you for your time and consideration.\n\nSincerely,\n${name}${links.length ? `\n${links.join(" · ")}` : ""}`,
     ];
   } else if (tone === "referral") {
     paragraphs = [
       greeting,
-      `I'm reaching out regarding the ${targetRole} opening at ${targetCompany}.${hook} Based on my background as a ${headline || "specialist"}${skillsLine ? ` in ${skillsLine}` : ""}, I believe I can contribute right away.`,
+      `I'm reaching out about the ${targetRole} opening at ${targetCompany}.${hook} As ${article} ${headline}${skillsLine ? ` working across ${skillsLine}` : ""}, my background aligns closely with what your team is building.`,
       bullets.length > 0
         ? `Two quick highlights:\n${bullets.map((b) => `• ${b}`).join("\n")}`
         : "",
-      `I've attached my resume${links.length ? ` (${links.join(" · ")})` : ""} and would appreciate a brief chat if the team is currently reviewing candidates.`,
+      `I've attached my resume${links.length ? ` (${links.join(" · ")})` : ""} and would love a brief chat if you're currently reviewing candidates.`,
       `Thanks,\n${name}`,
     ].filter(Boolean);
   } else {
     // "impact" (default recommended)
     paragraphs = [
       greeting,
-      `I'm excited to apply for the ${targetRole} role at ${targetCompany}.${hook} As a ${headline || "professional"}, I focus on pairing strong craft with measurable impact.`,
+      `I'm excited to apply for the ${targetRole} role at ${targetCompany}.${hook} As ${article} ${headline}, I focus on turning complex user workflows into clear, high-craft interfaces backed by measurable outcomes.`,
       bullets.length > 0
-        ? `Why my background is a strong fit for ${targetCompany}:\n${bullets.map((b) => `• ${b}`).join("\n")}`
-        : `In my recent roles, I have consistently delivered user-focused, scalable solutions${skillsLine ? ` across ${skillsLine}` : ""}.`,
+        ? `How my experience aligns with ${targetCompany}:\n${bullets.map((b) => `• ${b}`).join("\n")}`
+        : `In my recent roles, I've designed and shipped production web and mobile experiences${skillsLine ? ` spanning ${skillsLine}` : ""}.`,
       skillsLine
-        ? `Your role emphasizes ${skillsLine}—areas where I have hands-on production experience and can ramp up quickly.`
-        : `I'd welcome the chance to discuss how I can help ${targetCompany} hit its goals.`,
+        ? `Your role highlights ${skillsLine}—areas where I have shipped production work and can contribute from week one.`
+        : `I'd welcome the chance to walk through relevant case studies and discuss how I can help ${targetCompany} hit its goals.`,
       `Thank you for your consideration.\n\nBest regards,\n${name}${links.length ? `\n${links.join(" · ")}` : ""}`,
     ];
   }
@@ -142,6 +207,57 @@ export function buildCoverLetter(
     matchedKeywords: matched,
     wordCount,
   };
+}
+
+export function buildInterviewPrepNotes(input: {
+  resume: ResumeDocument;
+  company: string;
+  role: string;
+  jdText: string;
+  salary?: string;
+}): string {
+  const { resume, company, role, jdText, salary } = input;
+  const targetCompany = company.trim() || "this company";
+  const targetRole = (role.trim() || "this role").replace(/\s+role$/i, "");
+  const headline = formatHeadline(resume.headline);
+  const article = articleFor(headline);
+
+  const ats = evaluateAtsScore(resume, jdText);
+  const matched = ats.matchedKeywords
+    .filter((k) => !GENERIC_COVER_WORDS.has(k.toLowerCase()))
+    .slice(0, 6);
+  const missing = ats.missingKeywords
+    .filter((k) => !GENERIC_COVER_WORDS.has(k.toLowerCase()))
+    .slice(0, 5);
+  const topProof = pickTopBullets(resume, matched, 3);
+
+  const lines: string[] = [
+    `=== INTERVIEW PREP: ${targetCompany} — ${targetRole} ===`,
+    salary ? `Comp / Rate: ${salary}` : "",
+    "",
+    "1. 30-SECOND PITCH:",
+    `"I'm ${article} ${headline} with experience shipping end-to-end web and mobile products. Most recently, ${topProof[0] ? topProof[0].charAt(0).toLowerCase() + topProof[0].slice(1) : "I led product design and prototyping across complex workflows."} I'm excited about ${targetCompany}'s ${targetRole} role because it combines ${matched.slice(0, 3).join(", ") || "strong product craft and execution"}."`,
+    "",
+    "2. CASE STUDIES & PROOF TO WALK THROUGH:",
+    ...(topProof.length > 0
+      ? topProof.map((b) => `• ${b}`)
+      : ["• Prepare 2 end-to-end case studies showing problem, constraints, iteration, and outcome."]),
+    "",
+    "3. JD FOCUS & PREP GAPS:",
+    matched.length > 0
+      ? `• Strengths to emphasize: ${matched.join(", ")}`
+      : "• Strengths to emphasize: End-to-end workflow design, prototyping, and engineering handoff.",
+    missing.length > 0
+      ? `• Prepare examples / talking points for: ${missing.join(", ")}`
+      : "• Review role-specific metrics and edge cases from the JD.",
+    "",
+    "4. SMART QUESTIONS TO ASK:",
+    `• What does success in the first 60–90 days look like for this ${targetRole} role?`,
+    "• How do design, product, and engineering collaborate on reviews and handoff?",
+    "• What's the biggest UX or product bottleneck the team is trying to solve right now?",
+  ];
+
+  return lines.filter((l, idx, arr) => !(l === "" && arr[idx - 1] === "")).join("\n");
 }
 
 export async function downloadCoverLetterPdf(
@@ -253,8 +369,8 @@ export async function downloadCoverLetterPdf(
           : null
       ),
       React.createElement(Text, { style: styles.date }, todayDisplay),
-      ...blocks.map((blk, i) =>
-        React.createElement(Text, { key: i, style: styles.paragraph }, blk)
+      ...blocks.map((p, i) =>
+        React.createElement(Text, { key: i, style: styles.paragraph }, p)
       )
     )
   );
@@ -262,11 +378,14 @@ export async function downloadCoverLetterPdf(
   const blob = await pdf(doc).toBlob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
+  const safeName = (resume.fullName || "Cover_Letter")
+    .trim()
+    .replace(/\s+/g, "_");
+  const safeCompany = (company || role || "Application")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, "_");
   a.href = url;
-  const slug = (company || role || "Cover_Letter")
-    .replace(/[^a-zA-Z0-9]+/g, "_")
-    .replace(/^_|_$/g, "");
-  a.download = `${(resume.fullName || "Candidate").replace(/\s+/g, "_")}_Cover_Letter_${slug}.pdf`;
+  a.download = `${safeName}_Cover_Letter_${safeCompany}.pdf`;
   a.click();
   URL.revokeObjectURL(url);
 }
