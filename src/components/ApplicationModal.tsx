@@ -1064,7 +1064,7 @@ export function ApplicationModal({
               type="text"
               value={form.salary ?? ""}
               onChange={(e) => setForm({ ...form, salary: e.target.value })}
-              placeholder="Compensation / Salary (e.g. ₹24–30 LPA or $140k–$160k)"
+              placeholder="Compensation / Rate (e.g. $15–17/hr, $3,500/mo, ₹18–24 LPA, $140k/yr)"
               className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none"
             />
           </div>

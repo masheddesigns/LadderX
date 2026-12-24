@@ -786,11 +786,7 @@ export async function parseApplicationText(
   const urlHints = applicationUrl ? parseApplicationUrl(applicationUrl) : {};
 
   const dateApplied = extractRelativeDateIso(text);
-
-  const salaryMatch = text.match(
-    /(?:(?:US|CA|AU|S)?[$£€₹]\s?\d[\d,]*(?:\.\d+)?\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?(?:\s*[-–to]+\s*(?:(?:US|CA|AU|S)?[$£€₹]\s?)?\d[\d,]*(?:\.\d+)?\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?)?(?:\s*(?:LPA|PA|per\s+year|\/yr|\/year|\/month|per\s+month|\/hr|\/hour|per\s+hour))?(?:\s*[•·]\s*\d+(?:\.\d+)?%\s*[-–]\s*\d+(?:\.\d+)?%)?|\b\d+(?:\.\d+)?\s*[-–to]+\s*\d+(?:\.\d+)?\s*(?:LPA|Lakhs?|Cr|Crores?)\b|\bAED\s*\d[\d,]*(?:\s*[-–to]+\s*\d[\d,]*)?)/i
-  );
-  const salary = salaryMatch ? salaryMatch[0].trim() : undefined;
+  const salary = extractCompensation(text);
 
   if (!company) {
     const blindClient = text.match(
@@ -820,6 +816,46 @@ export async function parseApplicationText(
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
       .replace(/([a-z])([A-Z])/g, "$1 $2"),
   };
+}
+
+function extractCompensation(text: string): string | undefined {
+  const CURRENCY = "(?:US|CA|AU|SG|S)?[$£€₹]|\\b(?:USD|EUR|GBP|INR|AED|SAR|CAD|AUD)\\s*";
+  const NUM = "\\d[\\d,]*(?:\\.\\d+)?\\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?";
+  const RANGE = `(?:${CURRENCY})\\s*${NUM}(?:\\s*[-–to]+\\s*(?:${CURRENCY})?\\s*${NUM})?`;
+  const PERIOD =
+    "(?:LPA|PA|per\\s+year|per\\s+annum|p\\.?a\\.?|\\/\\s*yr|\\/\\s*year|annually|\\/\\s*mo|\\/\\s*month|per\\s+month|p\\.?m\\.?|\\/\\s*hr|\\/\\s*hour|per\\s+hour|hourly)";
+
+  // 1. Labeled compensation lines (e.g. "Hourly rate\nUS$15 - 17/hr", "Fixed-price: $500", "CTC: 12-18 LPA")
+  const labeledMatch = text.match(
+    new RegExp(
+      `(?:hourly(?:\\s+rate)?|monthly(?:\\s+salary|\\s+rate)?|annual(?:\\s+salary)?|yearly(?:\\s+salary)?|fixed[-\\s]?price|est\\.?\\s*budget|budget|stipend|ctc|compensation|salary|pay(?:\\s+range)?)\\s*[:\\-\\n]+\\s*(${RANGE}(?:\\s*${PERIOD})?|\\d+(?:\\.\\d+)?\\s*[-–to]+\\s*\\d+(?:\\.\\d+)?\\s*(?:LPA|Lakhs?|Cr|Crores?))`,
+      "i"
+    )
+  );
+  if (labeledMatch) {
+    const full = labeledMatch[0].toLowerCase();
+    let val = labeledMatch[1].trim();
+    const hasPeriod = new RegExp(PERIOD, "i").test(val);
+    if (!hasPeriod) {
+      if (full.startsWith("hourly")) val = `${val}/hr`;
+      else if (full.startsWith("monthly") || full.startsWith("stipend"))
+        val = `${val}/mo`;
+      else if (full.startsWith("annual") || full.startsWith("yearly"))
+        val = `${val}/yr`;
+      else if (full.startsWith("fixed") || full.includes("budget"))
+        val = `${val} (Fixed)`;
+    }
+    return val;
+  }
+
+  // 2. Explicit inline rate/salary with period or Indian LPA/Cr/Lakhs
+  const inlineMatch = text.match(
+    new RegExp(
+      `(${RANGE}\\s*${PERIOD}(?:\\s*[•·]\\s*\\d+(?:\\.\\d+)?%\\s*[-–]\\s*\\d+(?:\\.\\d+)?%)?|\\b\\d+(?:\\.\\d+)?\\s*[-–to]+\\s*\\d+(?:\\.\\d+)?\\s*(?:LPA|Lakhs?|Cr|Crores?)\\b|${RANGE}(?:\\s*[•·]\\s*\\d+(?:\\.\\d+)?%\\s*[-–]\\s*\\d+(?:\\.\\d+)?%)?)`,
+      "i"
+    )
+  );
+  return inlineMatch ? inlineMatch[0].trim() : undefined;
 }
 
 const LOCATION_MODE_RE =
