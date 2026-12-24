@@ -335,6 +335,15 @@ const STOP_WORDS = new Set([
   "turn",
   "week",
   "weeks",
+  "follow",
+  "folks",
+  "hey",
+  "hiring",
+  "know",
+  "someone",
+  "tag",
+  "below",
+  "send",
 ]);
 
 const ALIASES: Record<string, string[]> = {
@@ -600,7 +609,7 @@ export function evaluateAtsScore(
 
     const wordCounts = new Map<string, number>();
     for (const w of filteredTokens) {
-      if (w.length >= 3 || ALIASES[w]) {
+      if (w.length >= 4 || ALIASES[w]) {
         wordCounts.set(w, (wordCounts.get(w) ?? 0) + 1);
       }
     }
