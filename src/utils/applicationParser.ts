@@ -230,13 +230,26 @@ export async function parseApplicationText(
           u
         )
     ) ??
-    allUrls.find(
-      (u) =>
-        !/ambitionbox\.com|glassdoor\.com\/Reviews|\.(?:svg|png|jpe?g|gif|webp)(?:\?|$)/i.test(
+    allUrls.find((u) => {
+      if (
+        /ambitionbox\.com|glassdoor\.com\/Reviews|\.(?:svg|png|jpe?g|gif|webp)(?:\?|$)/i.test(
           u
-        ) && !/^https?:\/\/wellfound\.com\/(?:jobs(?:\/(?:home|applications|messages))?|profile)/i.test(u)
-    ) ??
-    allUrls[0] ??
+        ) ||
+        /^https?:\/\/wellfound\.com\/(?:jobs(?:\/(?:home|applications|messages))?|profile)/i.test(
+          u
+        )
+      ) {
+        return false;
+      }
+      const idx = textWithoutImages.indexOf(u);
+      if (idx > 0) {
+        const prefix = textWithoutImages.slice(Math.max(0, idx - 35), idx);
+        if (/(?:portfolio|case\s*study)\s*[:\-]?\s*$/i.test(prefix)) {
+          return false;
+        }
+      }
+      return true;
+    }) ??
     "";
   const rawFoundUrl = preferredUrl.replace(/[.,;]+$/, "");
   let applicationUrl = rawFoundUrl
@@ -501,20 +514,30 @@ export async function parseApplicationText(
 
   if (!company || !position) {
     const applyingTo = text.match(
-      /(?:applying|applied)\s+(?:to|at|for)\s+(?:the\s+)?(.+?)\s+(?:at|@)\s+([A-Z][A-Za-z0-9&.,' -]{1,50})/i
+      /(?:applying|applied)\s+(?:to|at|for)\s+(?:the\s+)?(.+?)\s+(?:at|@)\s+([A-Z][A-Za-z0-9&,' -]{1,50}(?:\.[a-z]{2,})?)/i
     );
     if (applyingTo) {
-      if (!position) position = applyingTo[1].trim();
-      if (!company) company = applyingTo[2].replace(/[.,!]+$/, "").trim();
+      if (!position) {
+        position = applyingTo[1].trim().replace(/\s+role$/i, "");
+      }
+      if (!company) {
+        company = applyingTo[2]
+          .split(/\.\s+/)[0]
+          .replace(/[.,!]+$/, "")
+          .trim();
+      }
     }
   }
 
   if (!company) {
     const thankYouTo = text.match(
-      /(?:thank you for applying to|application to|welcome to)\s+([A-Z][A-Za-z0-9&.,' -]{1,50})/i
+      /(?:thank you for applying to|application to|welcome to)\s+([A-Z][A-Za-z0-9&,' -]{1,50}(?:\.[a-z]{2,})?)/i
     );
     if (thankYouTo) {
-      company = thankYouTo[1].replace(/[.,!]+$/, "").trim();
+      company = thankYouTo[1]
+        .split(/\.\s+/)[0]
+        .replace(/[.,!]+$/, "")
+        .trim();
     }
   }
 
