@@ -273,9 +273,56 @@ export async function parseApplicationText(
     source = "Naukri";
   } else if (
     source === "Other" &&
-    /@arc\.dev|\bthrough arc\b/i.test(text)
+    /@arc\.dev|\bthrough arc\b|\bactively recruiting\s*\/\s*\d+\s*applicants\b/i.test(
+      text
+    )
   ) {
     source = "Arc.dev";
+  } else if (
+    source === "Other" &&
+    /\bwe work remotely\b|weworkremotely\.com/i.test(text)
+  ) {
+    source = "WeWorkRemotely";
+  } else if (
+    source === "Other" &&
+    /\bremotive\b/i.test(text)
+  ) {
+    source = "Remotive";
+  } else if (
+    source === "Other" &&
+    /\bremote\s?ok\b/i.test(text)
+  ) {
+    source = "RemoteOK";
+  } else if (
+    source === "Other" &&
+    /\by combinator\b|\bworkatastartup\b|\bstartup school\b/i.test(text)
+  ) {
+    source = "Y Combinator";
+  } else if (
+    source === "Other" &&
+    /\bhirist\b/i.test(text)
+  ) {
+    source = "Hirist";
+  } else if (
+    source === "Other" &&
+    /\bfoundit\b|\bmonsterindia\b/i.test(text)
+  ) {
+    source = "Foundit";
+  } else if (
+    source === "Other" &&
+    /\binstahyre\b/i.test(text)
+  ) {
+    source = "Instahyre";
+  } else if (
+    source === "Other" &&
+    /\bcutshort\b/i.test(text)
+  ) {
+    source = "Cutshort";
+  } else if (
+    source === "Other" &&
+    /\bupwork\b/i.test(text)
+  ) {
+    source = "Upwork";
   } else if (
     source === "Other" &&
     (/promoted by hirer|easy apply|show match details|retry premium|company logo for|1 connection works here|date posted/i.test(
@@ -374,10 +421,10 @@ export async function parseApplicationText(
   }
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+\d+\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|about the company\b|the role\b|engagement\b|what you['’]ll drive\b|the ideal candidate\b|what you need\b|nice to have\b|what success looks like\b|to apply\b|we['’]re here to help you\b|savefast apply\b|fast apply\b|freelance job\b|actively recruiting\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+(?:a|\d+)\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
-    /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills)$/i;
+    /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills|location|timezone|hourly rate|min\.?\s*experience|hours per week|duration|required skills)$/i;
 
   const stripMetadataLabelValuePairs = (rawLines: string[]) => {
     const kept: string[] = [];

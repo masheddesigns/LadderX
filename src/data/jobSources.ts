@@ -22,6 +22,11 @@ export const JOB_SOURCE_GROUPS: JobSourceGroup[] = [
       { value: "Glassdoor", keywords: ["glassdoor"] },
       { value: "Y Combinator", keywords: ["ycombinator", "workatastartup", "yc"] },
       { value: "Arc.dev", keywords: ["arc.dev", "arc exclusive"] },
+      { value: "WeWorkRemotely", keywords: ["weworkremotely", "we work remotely"] },
+      { value: "Remotive", keywords: ["remotive.com", "remotive"] },
+      { value: "RemoteOK", keywords: ["remoteok.com", "remoteok", "remote ok"] },
+      { value: "Upwork", keywords: ["upwork.com", "upwork"] },
+      { value: "Fiverr", keywords: ["fiverr.com", "fiverr"] },
     ],
   },
   {
