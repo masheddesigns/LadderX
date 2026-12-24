@@ -325,6 +325,15 @@ export async function parseApplicationText(
     source = "Upwork";
   } else if (
     source === "Other" &&
+    (/\b(?:hires remotely in|remote work policy|top \d+% of responders|responds within a day|visa sponsorship)\b/i.test(
+      textWithoutImages
+    ) ||
+      (/\bcompany info\b/i.test(textWithoutImages) &&
+        /\bapplication\b/i.test(textWithoutImages)))
+  ) {
+    source = "Wellfound";
+  } else if (
+    source === "Other" &&
     (/promoted by hirer|easy apply|show match details|retry premium|company logo for|1 connection works here|date posted/i.test(
       text
     ) ||
@@ -338,12 +347,6 @@ export async function parseApplicationText(
       /\b(shift and schedule|full job description)\b/i.test(textWithoutImages))
   ) {
     source = "Indeed";
-  } else if (
-    source === "Other" &&
-    /\bcompany info\b/i.test(textWithoutImages) &&
-    /\bapplication\b/i.test(textWithoutImages)
-  ) {
-    source = "Wellfound";
   }
 
   const lower = text.toLowerCase();
@@ -411,17 +414,22 @@ export async function parseApplicationText(
   const contactSuffixMatch = text.match(
     /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})\s*(?:,\s*(?:Recruiter|Hiring Manager|Talent(?:\s+Partner)?|HR|Founder|CEO)|is in direct contact)/
   );
+  const hiringContactLine = text.match(
+    /hiring\s*contact\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}?)(?=(?:Founder|Co-?founder|Recruiter|Hiring Manager|Talent|CEO|CTO|HR|\n|$))/
+  );
   const contactLine = text.match(
     /(?:posted by|hiring manager|recruiter|contact(?:\s+person)?)\s*[:\-]\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/i
   );
-  if (contactSuffixMatch) {
+  if (hiringContactLine) {
+    contactPerson = hiringContactLine[1].trim();
+  } else if (contactSuffixMatch) {
     contactPerson = contactSuffixMatch[1].trim();
   } else if (contactLine) {
     contactPerson = contactLine[1].trim();
   }
 
   const UI_NOISE_RE =
-    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|about the company\b|the role\b|engagement\b|what you['’]ll drive\b|the ideal candidate\b|what you need\b|nice to have\b|what success looks like\b|to apply\b|we['’]re here to help you\b|savefast apply\b|fast apply\b|freelance job\b|actively recruiting\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+(?:a|\d+)\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|about the company\b|the role\b|engagement\b|what you['’]ll drive\b|the ideal candidate\b|what you need\b|nice to have\b|what success looks like\b|to apply\b|we['’]re here to help you\b|savefast apply\b|fast apply\b|freelance job\b|actively hiring\b|actively recruiting\b|top \d+% of responders\b|responds within\b|no experience required\b|\|?(?:remote|full time|part time|no experience required)\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s*[:\-]?\s*(?:a|\d+)\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills|location|timezone|hourly rate|min\.?\s*experience|hours per week|duration|required skills)$/i;
@@ -471,12 +479,17 @@ export async function parseApplicationText(
   }
 
   // Wellfound job header structure:
-  //   CompanyName -> Tagline -> Applied X ago -> Application / Job description / Company info -> Position
+  //   1) Applications tracker: CompanyName -> Tagline -> Applied X ago -> Company info -> Position
+  //   2) Job detail page: (Avatar for Save8 ->) Save8 -> Actively Hiring -> ... -> Save -> Position -> ₹24L – ₹48L
   if (source === "Wellfound" || /\bcompany info\b/i.test(unwrappedText)) {
     const rawNonEmpty = unwrappedText
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean);
+    const avatarLine = rawNonEmpty.find((l) => /^avatar for\s+/i.test(l));
+    if (!company && avatarLine) {
+      company = avatarLine.replace(/^avatar for\s+/i, "").trim();
+    }
     const companyInfoIdx = rawNonEmpty.findIndex((l) =>
       /\bcompany info\b/i.test(l)
     );
@@ -496,11 +509,28 @@ export async function parseApplicationText(
           (l) =>
             l.length >= 2 &&
             l.length <= 50 &&
-            !/^(ready to interview|home|profile|jobs|applied|messages|applications|ongoing|archived|job applications)/i.test(
+            !/^(ready to interview|home|profile|jobs|applied|messages|applications|ongoing|archived|job applications|avatar for)/i.test(
               l
             )
         );
         if (firstReal) company = firstReal;
+      }
+    } else {
+      const activelyIdx = rawNonEmpty.findIndex((l) =>
+        /^actively hiring$/i.test(l)
+      );
+      if (!company && activelyIdx > 0) {
+        const candidate = rawNonEmpty[activelyIdx - 1];
+        if (candidate && !/^avatar for\b/i.test(candidate)) {
+          company = candidate;
+        }
+      }
+      const saveIdx = rawNonEmpty.findIndex((l) => /^save$/i.test(l));
+      if (!position && saveIdx >= 0 && rawNonEmpty[saveIdx + 1]) {
+        const nextLine = rawNonEmpty[saveIdx + 1];
+        if (!/^[$£€₹]|^\|/.test(nextLine)) {
+          position = nextLine;
+        }
       }
     }
   }
