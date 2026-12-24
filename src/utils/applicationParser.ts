@@ -273,6 +273,11 @@ export async function parseApplicationText(
     source = "Naukri";
   } else if (
     source === "Other" &&
+    /@arc\.dev|\bthrough arc\b/i.test(text)
+  ) {
+    source = "Arc.dev";
+  } else if (
+    source === "Other" &&
     (/promoted by hirer|easy apply|show match details|retry premium|company logo for|1 connection works here|date posted/i.test(
       text
     ) ||
@@ -356,10 +361,17 @@ export async function parseApplicationText(
     if (hiringLine) position = hiringLine[1].trim();
   }
 
-  const contactLine = text.match(
-    /(?:posted by|hiring manager|recruiter|contact(?:\s+person)?)\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/
+  const contactSuffixMatch = text.match(
+    /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})\s*(?:,\s*(?:Recruiter|Hiring Manager|Talent(?:\s+Partner)?|HR|Founder|CEO)|is in direct contact)/
   );
-  if (contactLine) contactPerson = contactLine[1].trim();
+  const contactLine = text.match(
+    /(?:posted by|hiring manager|recruiter|contact(?:\s+person)?)\s*[:\-]\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/i
+  );
+  if (contactSuffixMatch) {
+    contactPerson = contactSuffixMatch[1].trim();
+  } else if (contactLine) {
+    contactPerson = contactLine[1].trim();
+  }
 
   const UI_NOISE_RE =
     /^(company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s+\d+\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
@@ -490,7 +502,7 @@ export async function parseApplicationText(
   const cleanedText = cleanLines.join("\n");
 
   const LOCATION_OR_MODE_RE =
-    /^(?:remote|hybrid|on-site|onsite|wfo|wfh|bengaluru|bangalore|chennai|mumbai|delhi|hyderabad|pune|kolkata|noida|gurgaon|gurugram|kochi|trivandrum|thiruvananthapuram|india|usa|uk|uae|dubai|london|new york|san francisco|singapore)$/i;
+    /^(?:remote|hybrid|on-site|onsite|wfo|wfh|pt|ft|pst|est|ist|utc|overlap\s+pst|overlap\s+est|bengaluru|bangalore|chennai|mumbai|delhi|hyderabad|pune|kolkata|noida|gurgaon|gurugram|kochi|trivandrum|thiruvananthapuram|india|usa|uk|uae|dubai|london|new york|san francisco|singapore)$/i;
 
   const stripRoleModeSuffix = (s: string) =>
     s.replace(/\s*[:\-–—]\s*(?:wfo|wfh|remote|hybrid|on-site|onsite)\s*$/i, "").trim();
@@ -729,9 +741,22 @@ export async function parseApplicationText(
   const dateApplied = extractRelativeDateIso(text);
 
   const salaryMatch = text.match(
-    /(?:[$£€₹]\s?\d[\d,]*(?:\.\d+)?\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?(?:\s*[-–to]+\s*[$£€₹]?\s?\d[\d,]*(?:\.\d+)?\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?)?(?:\s*(?:LPA|PA|per\s+year|\/yr|\/year|\/month|per\s+month))?(?:\s*[•·]\s*\d+(?:\.\d+)?%\s*[-–]\s*\d+(?:\.\d+)?%)?|\b\d+(?:\.\d+)?\s*[-–to]+\s*\d+(?:\.\d+)?\s*(?:LPA|Lakhs?|Cr|Crores?)\b|\bAED\s*\d[\d,]*(?:\s*[-–to]+\s*\d[\d,]*)?)/i
+    /(?:(?:US|CA|AU|S)?[$£€₹]\s?\d[\d,]*(?:\.\d+)?\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?(?:\s*[-–to]+\s*(?:(?:US|CA|AU|S)?[$£€₹]\s?)?\d[\d,]*(?:\.\d+)?\s*(?:[kKmML]|Cr|Lakhs?|Crores?)?)?(?:\s*(?:LPA|PA|per\s+year|\/yr|\/year|\/month|per\s+month|\/hr|\/hour|per\s+hour))?(?:\s*[•·]\s*\d+(?:\.\d+)?%\s*[-–]\s*\d+(?:\.\d+)?%)?|\b\d+(?:\.\d+)?\s*[-–to]+\s*\d+(?:\.\d+)?\s*(?:LPA|Lakhs?|Cr|Crores?)\b|\bAED\s*\d[\d,]*(?:\s*[-–to]+\s*\d[\d,]*)?)/i
   );
   const salary = salaryMatch ? salaryMatch[0].trim() : undefined;
+
+  if (!company) {
+    const blindClient = text.match(
+      /\bClient is (?:a|an)\s+([^.,\n]{4,55}?)(?:\s+running|\s+building|\s+looking|[.,\n])/i
+    );
+    if (blindClient || source === "Arc.dev") {
+      const desc = blindClient?.[1]?.trim();
+      const titled = desc
+        ? desc.replace(/\b\w/g, (c) => c.toUpperCase())
+        : "";
+      company = titled ? `Arc.dev Client (${titled})` : "Arc.dev Client";
+    }
+  }
 
   return {
     company: aiResult?.company || company || urlHints.company || undefined,
