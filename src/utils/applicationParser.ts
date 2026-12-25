@@ -192,7 +192,8 @@ async function tryChromeBuiltInAi(
 }
 
 export async function parseApplicationText(
-  rawText: string
+  rawText: string,
+  options?: { userFullName?: string }
 ): Promise<ParsedApplicationFields> {
   const text = rawText.replace(/\r/g, "").trim();
   if (!text) return {};
@@ -268,6 +269,12 @@ export async function parseApplicationText(
 
   let source = inferJobSource(textWithoutImages, applicationUrl);
   if (
+    source === "Other" &&
+    (/\bhiringjet\b/i.test(text) ||
+      (/\btop companies\b/i.test(text) && /\btop agencies\b/i.test(text)))
+  ) {
+    source = "HiringJet";
+  } else if (
     source === "Other" &&
     (/prep for this interview|application sent \d+|recruiter last active|keyskills|what may work|must have key skills|other key skills|job details\s*about company|role category|job match score|early applicant|send me jobs like this|as you apply to stay updated/i.test(
       text
@@ -454,7 +461,7 @@ export async function parseApplicationText(
   }
 
   const UI_NOISE_RE =
-    /^(hey folks!?|hi folks!?|hello folks!?|know someone\?|tag them below|send your (?:portfolio|resume)|your journey at\b|follow .+ as you apply|early applicant\b|.* logo\b|company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|about the company\b|the role\b|engagement\b|what you['’]ll drive\b|the ideal candidate\b|what you need\b|nice to have\b|what success looks like\b|to apply\b|we['’]re here to help you\b|savefast apply\b|fast apply\b|freelance job\b|actively hiring\b|actively recruiting\b|top \d+% of responders\b|responds within\b|no experience required\b|\|?(?:remote|full time|part time|no experience required)\b|contractual\s*\/\s*temporary\b|contractual\b|temporary\b|permanent\b|freelance\b|in[- ]person\b|roles?\s*&\s*responsibilities\b|skills?\s*&\s*competencies\b|experience\s*&\s*qualification\b|qualifications?\b|requirements?\b|responsibilities\b|benefits\b|perks\b|how to apply\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s*[:\-]?\s*(?:a|\d+)\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(top companies\b|top agencies\b|search jobs here\b|view company\b|technical skills\b|soft skills\b|preference\b|work mode\b|notice period\b|similar jobs\b|hey folks!?|hi folks!?|hello folks!?|know someone\?|tag them below|send your (?:portfolio|resume)|your journey at\b|follow .+ as you apply|early applicant\b|.* logo\b|company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|about the company\b|the role\b|engagement\b|what you['’]ll drive\b|the ideal candidate\b|what you need\b|nice to have\b|what success looks like\b|to apply\b|we['’]re here to help you\b|savefast apply\b|fast apply\b|freelance job\b|actively hiring\b|actively recruiting\b|top \d+% of responders\b|responds within\b|no experience required\b|\|?(?:remote|full time|part time|no experience required)\b|contractual\s*\/\s*temporary\b|contractual\b|temporary\b|permanent\b|freelance\b|in[- ]person\b|roles?\s*&\s*responsibilities\b|skills?\s*&\s*competencies\b|experience\s*&\s*qualification\b|qualifications?\b|requirements?\b|responsibilities\b|benefits\b|perks\b|how to apply\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s*[:\-]?\s*(?:a|\d+)\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills|location|timezone|hourly rate|min\.?\s*experience|hours per week|duration|required skills)$/i;
@@ -767,9 +774,11 @@ export async function parseApplicationText(
         const prev2 = mergedLines[roleIdx - 2];
         const prev = mergedLines[roleIdx - 1];
         const next = mergedLines[roleIdx + 1];
+        const userNameNorm = options?.userFullName?.trim().toLowerCase();
         const isGoodCompany = (c?: string) =>
           Boolean(
             c &&
+              (!userNameNorm || c.trim().toLowerCase() !== userNameNorm) &&
               !ROLE_TITLE_RE.test(c) &&
               !/\b(is the|future of|infrastructure for|platform|marketplace|solution|solutions|agency|studio|network|ecosystem|software|app for|tools? for|economy)\b/i.test(
                 c
@@ -954,7 +963,7 @@ export function extractWorkModeAndLocation(
   // 2. "City (Remote/Hybrid/On-site)" or "City, State"
   if (!location) {
     const cityMode = text.match(
-      /\b(Bengaluru|Bangalore|Mumbai|Hyderabad|Pune|Chennai|New Delhi|Delhi|Noida|Gurgaon|Gurugram|Kochi|Trivandrum|Thiruvananthapuram|Kolkata|Ahmedabad|Jaipur|Indore|Chandigarh|Dubai|Abu Dhabi|London|Singapore|New York|San Francisco|Remote anywhere)(?:\s*,\s*[A-Za-z ]{2,20})?(?:\s*[·•(]\s*(?:Remote|Hybrid|On[- ]?site|Work from Office))?/i
+      /\b(United Arab Emirates|Saudi Arabia|Bengaluru|Bangalore|Mumbai|Hyderabad|Pune|Chennai|New Delhi|Delhi|Noida|Gurgaon|Gurugram|Kochi|Trivandrum|Thiruvananthapuram|Kolkata|Ahmedabad|Jaipur|Indore|Chandigarh|Dubai|Abu Dhabi|Doha|Riyadh|London|Singapore|New York|San Francisco|Remote anywhere)(?:\s*,\s*[A-Za-z ]{2,20})?(?:\s*[·•(]\s*(?:Remote|Hybrid|On[- ]?site|Work from Office))?/i
     );
     if (cityMode) {
       location = cityMode[1].trim();

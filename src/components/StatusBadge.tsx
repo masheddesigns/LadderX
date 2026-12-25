@@ -172,6 +172,8 @@ const SOURCE_STYLE_MAP: Record<string, string> = {
   "company site": "border-slate-500/35 bg-slate-500/15 text-slate-200",
   referral: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
   glassdoor: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  grabjobs: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  hiringjet: "border-sky-500/35 bg-sky-500/15 text-sky-300",
   instahyre: "border-indigo-500/35 bg-indigo-500/15 text-indigo-300",
   cutshort: "border-pink-500/35 bg-pink-500/15 text-pink-300",
 };

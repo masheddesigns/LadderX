@@ -72,6 +72,7 @@ export const JOB_SOURCE_GROUPS: JobSourceGroup[] = [
       { value: "Dubizzle", keywords: ["dubizzle"] },
       { value: "Laimoon", keywords: ["laimoon"] },
       { value: "GrabJobs", keywords: ["grabjobs"] },
+      { value: "HiringJet", keywords: ["hiringjet.com", "hiringjet"] },
     ],
   },
 ];
