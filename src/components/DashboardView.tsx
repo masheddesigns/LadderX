@@ -37,6 +37,7 @@ import {
 } from "../utils/careerLadder";
 import {
   ResumeBadge,
+  SourceBadge,
   STATUS_THEME,
   StatusBadge,
   TierBadge,
@@ -851,7 +852,7 @@ export function DashboardView({
                 key={s.source}
                 className="flex items-center justify-between rounded-lg bg-zinc-950/60 px-3 py-2 text-xs"
               >
-                <span className="font-medium text-zinc-200">{s.source}</span>
+                <SourceBadge source={s.source} />
                 <div className="flex items-center gap-3">
                   <span className="text-zinc-400">{s.total} apps</span>
                   <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300">

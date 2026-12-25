@@ -8,7 +8,13 @@ import {
   type ResumeDocument,
   type WorkMode,
 } from "../types";
-import { ResumeBadge, STATUS_STYLES, TierBadge } from "./StatusBadge";
+import {
+  ResumeBadge,
+  SourceBadge,
+  STATUS_STYLES,
+  TierBadge,
+  WorkModeBadge,
+} from "./StatusBadge";
 
 interface TableViewProps {
   applications: JobApplication[];
@@ -314,15 +320,14 @@ export function TableView({
                         {app.fitScore}/5
                       </span>
                     )}
-                    {app.workMode && (
-                      <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
-                        {app.workMode}
-                      </span>
-                    )}
+                    {app.workMode && <WorkModeBadge mode={app.workMode} />}
                     {app.location && (
-                      <span className="inline-flex items-center gap-0.5 text-[11px] text-zinc-400">
-                        <MapPin className="h-2.5 w-2.5" />
-                        {app.location}
+                      <span
+                        title={app.location}
+                        className="inline-flex max-w-[160px] items-center gap-0.5 truncate text-[11px] text-zinc-400"
+                      >
+                        <MapPin className="h-2.5 w-2.5 shrink-0" />
+                        <span className="truncate">{app.location}</span>
                       </span>
                     )}
                     {staleDays >= 21 && (
@@ -448,7 +453,7 @@ export function TableView({
                   />
                 </td>
                 <td className="px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium text-zinc-100">
                       {app.company}
                     </span>
@@ -457,15 +462,14 @@ export function TableView({
                         {app.fitScore}/5
                       </span>
                     )}
-                    {app.workMode && (
-                      <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
-                        {app.workMode}
-                      </span>
-                    )}
+                    {app.workMode && <WorkModeBadge mode={app.workMode} />}
                     {app.location && (
-                      <span className="inline-flex items-center gap-0.5 text-[11px] text-zinc-400">
-                        <MapPin className="h-2.5 w-2.5" />
-                        {app.location}
+                      <span
+                        title={app.location}
+                        className="inline-flex max-w-[160px] items-center gap-0.5 truncate text-[11px] text-zinc-400"
+                      >
+                        <MapPin className="h-2.5 w-2.5 shrink-0" />
+                        <span className="truncate">{app.location}</span>
                       </span>
                     )}
                     {staleDays >= 21 && (
@@ -507,14 +511,14 @@ export function TableView({
                     ))}
                   </select>
                 </td>
-                <td className="px-4 py-3">
+                <td className="whitespace-nowrap px-4 py-3">
                   <TierBadge tier={app.tier} />
                 </td>
-                <td className="px-4 py-3">
+                <td className="whitespace-nowrap px-4 py-3">
                   <ResumeBadge name={app.resumeName} />
                 </td>
                 <td
-                  className="px-4 py-3"
+                  className="whitespace-nowrap px-4 py-3"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {app.portfolioLink ? (
@@ -522,7 +526,7 @@ export function TableView({
                       href={app.portfolioLink}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs text-indigo-300 hover:text-indigo-200"
+                      className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-sky-300 hover:text-sky-200"
                     >
                       Open
                       <ArrowUpRight className="h-3 w-3" />
@@ -531,13 +535,13 @@ export function TableView({
                     <span className="text-xs text-zinc-500">—</span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-xs text-zinc-400">
-                  {app.source}
+                <td className="whitespace-nowrap px-4 py-3">
+                  <SourceBadge source={app.source} />
                 </td>
-                <td className="px-4 py-3 text-xs text-zinc-400">
+                <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-zinc-400">
                   {app.dateApplied || "—"}
                 </td>
-                <td className="px-4 py-3 text-xs text-zinc-400">
+                <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-zinc-400">
                   {app.followUpDate || "—"}
                 </td>
               </tr>

@@ -1,4 +1,9 @@
-import type { ApplicationStatus, ApplicationTier } from "../types";
+import type {
+  ApplicationSource,
+  ApplicationStatus,
+  ApplicationTier,
+  WorkMode,
+} from "../types";
 
 export const STATUS_STYLES: Record<ApplicationStatus, string> = {
   "To Apply": "bg-slate-500/15 text-slate-200 border-slate-400/30",
@@ -127,20 +132,83 @@ export function TierBadge({ tier }: { tier: ApplicationTier }) {
         : "border border-zinc-600/40 bg-zinc-800/70 text-zinc-400";
   return (
     <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${style}`}
+      className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${style}`}
     >
       {tier}
     </span>
   );
 }
 
-export function ResumeBadge({ name }: { name: string }) {
+export const WORK_MODE_STYLES: Record<WorkMode, string> = {
+  Remote: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  Hybrid: "border-violet-500/35 bg-violet-500/15 text-violet-300",
+  "On-site": "border-amber-500/35 bg-amber-500/15 text-amber-300",
+};
+
+export function WorkModeBadge({ mode }: { mode: WorkMode }) {
   return (
     <span
-      title={name || "Default Resume"}
-      className="inline-flex max-w-[220px] items-center truncate rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2 py-0.5 text-xs font-medium text-indigo-300"
+      className={`inline-flex items-center whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${WORK_MODE_STYLES[mode]}`}
     >
-      {name || "Default Resume"}
+      {mode}
+    </span>
+  );
+}
+
+const SOURCE_STYLE_MAP: Record<string, string> = {
+  linkedin: "border-sky-500/35 bg-sky-500/15 text-sky-300",
+  indeed: "border-blue-500/35 bg-blue-500/15 text-blue-300",
+  naukri: "border-cyan-500/35 bg-cyan-500/15 text-cyan-300",
+  wellfound: "border-rose-500/35 bg-rose-500/15 text-rose-300",
+  hirist: "border-orange-500/35 bg-orange-500/15 text-orange-300",
+  foundit: "border-purple-500/35 bg-purple-500/15 text-purple-300",
+  "arc.dev": "border-teal-500/35 bg-teal-500/15 text-teal-300",
+  "y combinator": "border-amber-500/35 bg-amber-500/15 text-amber-300",
+  weworkremotely: "border-amber-500/35 bg-amber-500/15 text-amber-300",
+  remotive: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  remoteok: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  upwork: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  fiverr: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  "company site": "border-slate-500/35 bg-slate-500/15 text-slate-200",
+  referral: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  glassdoor: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  instahyre: "border-indigo-500/35 bg-indigo-500/15 text-indigo-300",
+  cutshort: "border-pink-500/35 bg-pink-500/15 text-pink-300",
+};
+
+export function SourceBadge({ source }: { source: ApplicationSource | string }) {
+  const key = (source || "Other").trim().toLowerCase();
+  const style =
+    SOURCE_STYLE_MAP[key] ?? "border-zinc-700 bg-zinc-800/70 text-zinc-300";
+  return (
+    <span
+      className={`inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium ${style}`}
+    >
+      {source || "Other"}
+    </span>
+  );
+}
+
+const RESUME_TINTS = [
+  "border-sky-500/30 bg-sky-500/10 text-sky-300",
+  "border-violet-500/30 bg-violet-500/10 text-violet-300",
+  "border-teal-500/30 bg-teal-500/10 text-teal-300",
+  "border-amber-500/30 bg-amber-500/10 text-amber-300",
+];
+
+export function ResumeBadge({ name }: { name: string }) {
+  const label = name || "Default Resume";
+  let hash = 0;
+  for (let i = 0; i < label.length; i += 1) {
+    hash = (hash * 31 + label.charCodeAt(i)) >>> 0;
+  }
+  const style = RESUME_TINTS[hash % RESUME_TINTS.length];
+  return (
+    <span
+      title={label}
+      className={`inline-flex max-w-[180px] items-center truncate whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium ${style}`}
+    >
+      {label}
     </span>
   );
 }
