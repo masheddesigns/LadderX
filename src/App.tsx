@@ -1240,7 +1240,15 @@ export default function App() {
     <div className="print-root min-h-[100dvh] overflow-x-clip bg-zinc-950 text-zinc-100">
       <header className="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-6 md:py-4">
-          <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setTab("dashboard");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="flex min-w-0 cursor-pointer items-center gap-3 rounded-lg text-left transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            title="Go to Dashboard home"
+          >
             <img
               src="/logo.png"
               alt="LadderX logo"
@@ -1254,7 +1262,7 @@ export default function App() {
                 Resume Builder · JD Fit Scorer · Application Tracker
               </p>
             </div>
-          </div>
+          </button>
 
           <div className="flex shrink-0 items-center gap-2">
             <input
