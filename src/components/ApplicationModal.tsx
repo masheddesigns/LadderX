@@ -319,7 +319,10 @@ export function ApplicationModal({
     setExtracting(true);
     setImportNotice("");
     try {
-      const items = await parseMultipleApplications(target);
+      const items = await parseMultipleApplications(target, {
+        userFullName:
+          activeResume?.fullName || masterProfile?.fullName || undefined,
+      });
       presentExtractedItems(items);
     } finally {
       setExtracting(false);
@@ -348,7 +351,10 @@ export function ApplicationModal({
         return;
       }
       setQuickText(combined);
-      const items = await parseMultipleApplications(combined);
+      const items = await parseMultipleApplications(combined, {
+        userFullName:
+          activeResume?.fullName || masterProfile?.fullName || undefined,
+      });
       presentExtractedItems(items);
     } catch {
       setImportNotice(

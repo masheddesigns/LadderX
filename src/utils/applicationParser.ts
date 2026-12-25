@@ -1045,12 +1045,13 @@ const LOCATION_MODE_RE =
   /\((?:on-site|hybrid|remote|in-person)\)|^[A-Za-z .'-]+,\s*[A-Za-z .'-]+$|\b(?:bengaluru|bangalore|trivandrum|thiruvananthapuram|chennai|mumbai|delhi|ncr|noida|gurgaon|gurugram|hyderabad|pune|kochi|kozhikode|manjeri|kerala|karnataka|maharashtra|tamil nadu|india|dubai|abu dhabi|sharjah|uae|riyadh|doha|london|manchester|uk|united kingdom|new york|san francisco|seattle|austin|boston|chicago|california|texas|usa|united states|canada|toronto|vancouver|singapore|australia|sydney|melbourne|germany|berlin|remote|hybrid|on-site)\b/i;
 
 export async function parseMultipleApplications(
-  rawText: string
+  rawText: string,
+  options?: { userFullName?: string }
 ): Promise<ParsedApplicationFields[]> {
   const text = rawText.replace(/\r/g, "").trim();
   if (!text) return [];
 
-  const single = await parseApplicationText(text);
+  const single = await parseApplicationText(text, options);
   const defaultSource = single.source ?? "Other";
 
   // If this looks like a single detailed JD, single hiring poster, or has a direct contact email/CTA, keep as single
