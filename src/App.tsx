@@ -7,7 +7,6 @@ import {
   Download,
   FileText,
   HelpCircle,
-  Kanban,
   LayoutDashboard,
   Loader2,
   Plus,
@@ -44,7 +43,6 @@ import {
 import { mergeCloudAndLocal, pruneTombstones } from "./utils/cloudMerge";
 import { DashboardView } from "./components/DashboardView";
 import { TableView } from "./components/TableView";
-import { BoardView } from "./components/BoardView";
 import { WatchlistView } from "./components/WatchlistView";
 import { ResumesView } from "./components/ResumesView";
 import { ProfileView } from "./components/ProfileView";
@@ -81,7 +79,7 @@ const WATCHLIST_KEY = "ladderx_watchlist_v2";
 const MASTER_PROFILE_KEY = "ladderx_master_profile_v1";
 const TOMBSTONES_KEY = "ladderx_deleted_tombstones_v1";
 
-type Tab = "dashboard" | "table" | "board" | "watchlist" | "resumes" | "profile";
+type Tab = "dashboard" | "table" | "watchlist" | "resumes" | "profile";
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -1104,8 +1102,6 @@ export default function App() {
       setTab("table");
       setIsNewDraft(false);
       setIsCreating(true);
-    } else if (dest === "board") {
-      setTab("board");
     } else if (dest === "watchlist") {
       setTab("watchlist");
     } else if (dest === "demo") {
@@ -1407,7 +1403,6 @@ export default function App() {
                 label: "Profile & Gaps",
                 icon: User,
               },
-              { id: "board", label: "Board", icon: Kanban },
               {
                 id: "watchlist",
                 label: `Targets (${watchlist.length})`,
@@ -1595,16 +1590,6 @@ export default function App() {
                 onScanLocations={() => handleScanLocations(false)}
               />
             )}
-            {tab === "board" && (
-              <BoardView
-                applications={applications}
-                onSelect={(app) => {
-                  setIsNewDraft(false);
-                  setEditing(app);
-                }}
-                onUpdate={handleUpdate}
-              />
-            )}
             {tab === "watchlist" && (
               <WatchlistView
                 companies={watchlist}
@@ -1687,7 +1672,7 @@ export default function App() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         {(
           [
@@ -1695,7 +1680,6 @@ export default function App() {
             { id: "table", label: "Apps", Icon: Table2 },
             { id: "resumes", label: "Resumes", Icon: FileText },
             { id: "profile", label: "Profile", Icon: User },
-            { id: "board", label: "Board", Icon: Kanban },
             { id: "watchlist", label: "Targets", Icon: Building2 },
           ] as const
         ).map(({ id, label, Icon }) => {

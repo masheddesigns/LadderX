@@ -84,7 +84,7 @@ interface DashboardViewProps {
   onNewApplication: () => void;
   onOpenResumes: () => void;
   onAddSkillToResume?: (resumeId: string, skill: string) => void;
-  onNavigate?: (tab: "resumes" | "table" | "board" | "watchlist") => void;
+  onNavigate?: (tab: "resumes" | "table" | "watchlist") => void;
   onLoadDemo: () => void;
 }
 
@@ -238,16 +238,16 @@ export function DashboardView({
 
           <button
             type="button"
-            onClick={() => onNavigate?.("board")}
+            onClick={() => onNavigate?.("table")}
             className="flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 text-left transition hover:border-zinc-700"
           >
             <Target className="mt-0.5 h-5 w-5 shrink-0 text-violet-400" />
             <div>
               <div className="text-sm font-semibold text-zinc-100">
-                Open Pipeline Board
+                Open Applications Tracker
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
-                Track stages visually from To Apply to Offer with drag &amp; drop.
+                Filter, sort, and update statuses from To Apply to Offer.
               </p>
             </div>
           </button>

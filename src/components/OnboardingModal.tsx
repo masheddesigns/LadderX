@@ -13,7 +13,6 @@ import {
 export type OnboardingDestination =
   | "resumes"
   | "new-app"
-  | "board"
   | "watchlist"
   | "demo"
   | "dashboard";
@@ -47,14 +46,6 @@ const PATHS: {
     badge: "Quick Import",
     Icon: PlusCircle,
     accent: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
-  },
-  {
-    id: "board",
-    title: "Organize Pipeline on Kanban Board",
-    subtitle:
-      "Drag & drop applications across stages from To Apply to Offer.",
-    Icon: Kanban,
-    accent: "border-violet-500/40 bg-violet-500/10 text-violet-300",
   },
   {
     id: "watchlist",

@@ -6,7 +6,7 @@ export interface CareerGrowthAction {
   title: string;
   impact: string;
   detail: string;
-  targetTab: "resumes" | "table" | "board" | "watchlist";
+  targetTab: "resumes" | "table" | "watchlist";
   ctaLabel: string;
 }
 
