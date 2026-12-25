@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { ArrowUpDown, ArrowUpRight, Ghost, Search, Trash2 } from "lucide-react";
+import { ArrowUpDown, ArrowUpRight, Ghost, MapPin, Search, Trash2 } from "lucide-react";
 import {
   STATUS_ORDER,
   type ApplicationStatus,
   type ApplicationTier,
   type JobApplication,
   type ResumeDocument,
+  type WorkMode,
 } from "../types";
 import { ResumeBadge, STATUS_STYLES, TierBadge } from "./StatusBadge";
 
@@ -16,6 +17,7 @@ interface TableViewProps {
   onUpdate: (id: string, patch: Partial<JobApplication>) => void;
   onBulkUpdate?: (ids: string[], patch: Partial<JobApplication>) => void;
   onBulkDelete?: (ids: string[]) => void;
+  onScanLocations?: () => void;
 }
 
 function getStaleDays(app: JobApplication): number {
@@ -33,6 +35,7 @@ export function TableView({
   onUpdate,
   onBulkUpdate,
   onBulkDelete,
+  onScanLocations,
 }: TableViewProps) {
   const [query, setQuery] = useState("");
   const [tierFilter, setTierFilter] = useState<"ALL" | ApplicationTier>("ALL");
@@ -40,6 +43,7 @@ export function TableView({
   const [statusFilter, setStatusFilter] = useState<"ALL" | ApplicationStatus>(
     "ALL"
   );
+  const [workModeFilter, setWorkModeFilter] = useState<"ALL" | WorkMode>("ALL");
   const [sortBy, setSortBy] = useState<
     | "date_desc"
     | "date_asc"
@@ -57,9 +61,13 @@ export function TableView({
       if (tierFilter !== "ALL" && a.tier !== tierFilter) return false;
       if (resumeFilter !== "ALL" && a.resumeName !== resumeFilter) return false;
       if (statusFilter !== "ALL" && a.status !== statusFilter) return false;
+      if (workModeFilter !== "ALL" && a.workMode !== workModeFilter)
+        return false;
       if (
         q &&
-        !`${a.company} ${a.position} ${a.source}`.toLowerCase().includes(q)
+        !`${a.company} ${a.position} ${a.source} ${a.location ?? ""} ${a.workMode ?? ""}`
+          .toLowerCase()
+          .includes(q)
       ) {
         return false;
       }
@@ -88,7 +96,15 @@ export function TableView({
           return (b.dateApplied || "").localeCompare(a.dateApplied || "");
       }
     });
-  }, [applications, query, tierFilter, resumeFilter, statusFilter, sortBy]);
+  }, [
+    applications,
+    query,
+    tierFilter,
+    resumeFilter,
+    statusFilter,
+    workModeFilter,
+    sortBy,
+  ]);
 
   const resumeNames = Array.from(
     new Set([
@@ -151,6 +167,32 @@ export function TableView({
             </option>
           ))}
         </select>
+
+        <select
+          value={workModeFilter}
+          onChange={(e) =>
+            setWorkModeFilter(e.target.value as "ALL" | WorkMode)
+          }
+          aria-label="Filter by work mode"
+          className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 focus:border-indigo-500 focus:outline-none"
+        >
+          <option value="ALL">All Modes</option>
+          <option value="Remote">Remote</option>
+          <option value="Hybrid">Hybrid</option>
+          <option value="On-site">On-site</option>
+        </select>
+
+        {onScanLocations && (
+          <button
+            type="button"
+            onClick={onScanLocations}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 hover:border-indigo-500/40 hover:text-white"
+            title="Scan existing applications to auto-detect Remote/Hybrid/On-site & Location"
+          >
+            <MapPin className="h-3.5 w-3.5 text-indigo-400" />
+            Scan Locations
+          </button>
+        )}
 
         <div className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200">
           <ArrowUpDown className="h-3.5 w-3.5 text-zinc-400" />
@@ -270,6 +312,17 @@ export function TableView({
                     {app.fitScore && (
                       <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
                         {app.fitScore}/5
+                      </span>
+                    )}
+                    {app.workMode && (
+                      <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
+                        {app.workMode}
+                      </span>
+                    )}
+                    {app.location && (
+                      <span className="inline-flex items-center gap-0.5 text-[11px] text-zinc-400">
+                        <MapPin className="h-2.5 w-2.5" />
+                        {app.location}
                       </span>
                     )}
                     {staleDays >= 21 && (
@@ -402,6 +455,17 @@ export function TableView({
                     {app.fitScore && (
                       <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
                         {app.fitScore}/5
+                      </span>
+                    )}
+                    {app.workMode && (
+                      <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
+                        {app.workMode}
+                      </span>
+                    )}
+                    {app.location && (
+                      <span className="inline-flex items-center gap-0.5 text-[11px] text-zinc-400">
+                        <MapPin className="h-2.5 w-2.5" />
+                        {app.location}
                       </span>
                     )}
                     {staleDays >= 21 && (

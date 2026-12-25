@@ -122,12 +122,16 @@ export interface ResumeDocument {
   updatedAt: string;
 }
 
+export type WorkMode = "Remote" | "Hybrid" | "On-site";
+
 export interface JobApplication {
   id: string;
   company: string;
   position: string;
   status: ApplicationStatus;
   tier: ApplicationTier;
+  workMode?: WorkMode;
+  location?: string;
   resumeId: string;
   resumeName: string;
   portfolioLink: string;

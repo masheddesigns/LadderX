@@ -71,6 +71,7 @@ import {
 } from "./utils/shareResume";
 import {
   findDuplicateApplication,
+  inferAppLocationAndMode,
   parseApplicationText,
 } from "./utils/applicationParser";
 
@@ -994,6 +995,38 @@ export default function App() {
     });
   }, [autoExpireDays]);
 
+  const handleScanLocations = (silent = false) => {
+    let updatedCount = 0;
+    setApplications((prev) => {
+      const next = prev.map((app) => {
+        if (app.workMode && app.location?.trim()) return app;
+        const inferred = inferAppLocationAndMode(app);
+        const nextMode = app.workMode ?? inferred.workMode;
+        const nextLoc = app.location?.trim() || inferred.location;
+        if (nextMode !== app.workMode || nextLoc !== (app.location || undefined)) {
+          updatedCount += 1;
+          return {
+            ...app,
+            ...(nextMode ? { workMode: nextMode } : {}),
+            ...(nextLoc ? { location: nextLoc } : {}),
+          };
+        }
+        return app;
+      });
+      return updatedCount > 0 ? next : prev;
+    });
+    if (!silent) {
+      notifyStatusUpdate(
+        updatedCount > 0 ? `${updatedCount} apps` : "Locations",
+        updatedCount > 0 ? "Location detected" : "Up to date"
+      );
+    }
+  };
+
+  useEffect(() => {
+    handleScanLocations(true);
+  }, []);
+
   const handleDelete = (id: string) => {
     recordDeletedIds([id]);
     setApplications((prev) => prev.filter((p) => p.id !== id));
@@ -1551,6 +1584,7 @@ export default function App() {
                 onUpdate={handleUpdate}
                 onBulkUpdate={handleBulkUpdate}
                 onBulkDelete={handleBulkDelete}
+                onScanLocations={() => handleScanLocations(false)}
               />
             )}
             {tab === "board" && (

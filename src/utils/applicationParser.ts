@@ -3,6 +3,7 @@ import type {
   ApplicationSource,
   ApplicationStatus,
   JobApplication,
+  WorkMode,
 } from "../types";
 
 export interface ParsedApplicationFields {
@@ -10,6 +11,8 @@ export interface ParsedApplicationFields {
   position?: string;
   source?: ApplicationSource;
   status?: ApplicationStatus;
+  workMode?: WorkMode;
+  location?: string;
   dateApplied?: string;
   applicationUrl?: string;
   contactPerson?: string;
@@ -869,6 +872,10 @@ export async function parseApplicationText(
 
   const dateApplied = extractRelativeDateIso(text);
   const salary = extractCompensation(text);
+  const { workMode, location } = extractWorkModeAndLocation(
+    textWithoutImages,
+    applicationUrl
+  );
 
   if (!company) {
     const blindClient = text.match(
@@ -888,6 +895,8 @@ export async function parseApplicationText(
     position: aiResult?.position || position || urlHints.position || undefined,
     source,
     status,
+    workMode,
+    location,
     dateApplied,
     followUpDate,
     applicationUrl: aiResult?.applicationUrl || applicationUrl || undefined,
@@ -897,6 +906,89 @@ export async function parseApplicationText(
     jdNotes: text
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
       .replace(/([a-z])([A-Z])/g, "$1 $2"),
+  };
+}
+
+export function extractWorkModeAndLocation(
+  rawText: string,
+  url = ""
+): { workMode?: WorkMode; location?: string } {
+  const text = rawText
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
+    .trim();
+  const combined = `${text} ${url}`;
+
+  let workMode: WorkMode | undefined;
+  if (/\bhybrid\b/i.test(combined)) {
+    workMode = "Hybrid";
+  } else if (
+    /\b(?:on[- ]?site|in[- ]?person|work from office|wfo)\b/i.test(combined)
+  ) {
+    workMode = "On-site";
+  } else if (
+    /\b(?:remote only|hires remotely|remote anywhere|work from home|wfh|remote)\b/i.test(
+      combined
+    )
+  ) {
+    workMode = "Remote";
+  }
+
+  let location: string | undefined;
+
+  // 1. Labeled location lines: "Location\nRemote anywhere", "Work Location: In person", "Company Location Gurugram"
+  const labeled = text.match(
+    /(?:^|\n)\s*(?:company\s+location|work\s+location|job\s+location|location)\s*[:\-\n]\s*([^\n|]{2,45})/i
+  );
+  if (labeled) {
+    const cand = labeled[1].trim().replace(/^[·•\-:\s]+/, "");
+    if (
+      cand &&
+      !/^(?:in[- ]?person|remote|hybrid|on[- ]?site|onsite|not disclosed)$/i.test(
+        cand
+      )
+    ) {
+      location = cand;
+    }
+  }
+
+  // 2. "City (Remote/Hybrid/On-site)" or "City, State"
+  if (!location) {
+    const cityMode = text.match(
+      /\b(Bengaluru|Bangalore|Mumbai|Hyderabad|Pune|Chennai|New Delhi|Delhi|Noida|Gurgaon|Gurugram|Kochi|Trivandrum|Thiruvananthapuram|Kolkata|Ahmedabad|Jaipur|Indore|Chandigarh|Dubai|Abu Dhabi|London|Singapore|New York|San Francisco|Remote anywhere)(?:\s*,\s*[A-Za-z ]{2,20})?(?:\s*[·•(]\s*(?:Remote|Hybrid|On[- ]?site|Work from Office))?/i
+    );
+    if (cityMode) {
+      location = cityMode[1].trim();
+      if (/^bangalore$/i.test(location)) location = "Bengaluru";
+    }
+  }
+
+  if (!location && /\b(?:hires remotely in|remote\s*\()\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i.test(text)) {
+    const m = text.match(
+      /\b(?:hires remotely in|remote\s*\()\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i
+    );
+    if (m) location = m[1].trim();
+  }
+
+  if (!location && workMode === "Remote") {
+    location = /\bindia\b/i.test(text) ? "Remote (India)" : "Remote";
+  }
+
+  return { workMode, location };
+}
+
+export function inferAppLocationAndMode(
+  app: JobApplication
+): { workMode?: WorkMode; location?: string } {
+  const sourceText = [app.position, app.jdNotes, app.outreachNote]
+    .filter(Boolean)
+    .join("\n");
+  const extracted = extractWorkModeAndLocation(
+    sourceText,
+    app.applicationUrl || ""
+  );
+  return {
+    workMode: app.workMode ?? extracted.workMode,
+    location: app.location?.trim() || extracted.location,
   };
 }
 

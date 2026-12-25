@@ -27,6 +27,7 @@ import {
   type JobApplication,
   type MasterProfile,
   type ResumeDocument,
+  type WorkMode,
 } from "../types";
 import {
   extractTextFromScreenshot,
@@ -125,6 +126,8 @@ export function ApplicationModal({
       position: "",
       status: "Applied",
       tier: "Tier 1",
+      workMode: undefined,
+      location: "",
       resumeId: defaultResume?.id ?? "",
       resumeName: defaultResume?.name ?? "Default Resume",
       portfolioLink: defaultResume?.portfolioUrl ?? "",
@@ -224,6 +227,14 @@ export function ApplicationModal({
       if (parsed.status) {
         next.status = parsed.status;
         filled.push("Status");
+      }
+      if (parsed.workMode) {
+        next.workMode = parsed.workMode;
+        filled.push("Work Mode");
+      }
+      if (parsed.location) {
+        next.location = parsed.location;
+        filled.push("Location");
       }
       if (parsed.dateApplied) {
         next.dateApplied = parsed.dateApplied;
@@ -823,6 +834,46 @@ export function ApplicationModal({
                   </div>
                 );
               })()}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                Work Mode
+              </label>
+              <select
+                value={form.workMode ?? ""}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    workMode: (e.target.value || undefined) as
+                      | WorkMode
+                      | undefined,
+                  })
+                }
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+              >
+                <option value="">Unspecified</option>
+                <option value="Remote">Remote</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="On-site">On-site (Office)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                Location
+              </label>
+              <input
+                type="text"
+                value={form.location ?? ""}
+                onChange={(e) =>
+                  setForm({ ...form, location: e.target.value })
+                }
+                placeholder="e.g. Bengaluru, Mumbai, Remote (India)"
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none"
+              />
             </div>
           </div>
 
