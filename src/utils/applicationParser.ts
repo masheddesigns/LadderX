@@ -435,7 +435,7 @@ export async function parseApplicationText(
   }
 
   const isLookingMatch = text.match(
-    /\b([A-Z][A-Za-z0-9&.'-]{1,35}(?:\s+[A-Z][A-Za-z0-9&.'-]{1,20}){0,3})\s+is\s+(?:looking|hiring|searching|seeking)\s+(?:for\s+)?(?:a|an)?\s*([A-Z][A-Za-z0-9/ &+-]{2,50}?)(?=\s+(?:who|that|with|to|in|at|based)\b|[.,!\n]|$)/
+    /\b([A-Z][A-Za-z0-9&.'-]{1,35}(?:[ \t]+[A-Z][A-Za-z0-9&.'-]{1,20}){0,3})[ \t]+is[ \t]+(?:looking|hiring|recruiting|searching|seeking)[ \t]+(?:for[ \t]+)?(?:a|an)?[ \t]*(?:hands[- ]on[ \t]+)?([A-Z][A-Za-z0-9/ &+-]{2,50}?)(?=[ \t]+(?:who|that|with|to|for|in|at|based)\b|[.,!\n]|$)/
   );
   if (isLookingMatch) {
     const candComp = isLookingMatch[1].trim();
@@ -701,7 +701,7 @@ export async function parseApplicationText(
   }
 
   const SKILL_TAG_RE =
-    /^(ux thinking|user research|design systems?|figma\b|case[- ]study\b|prototyping\b|wireframing\b|html\b|css\b|react\b|tailwind\b)/i;
+    /^(?:ux thinking|user research|design systems?|ui\/ux design|figma|webflow|case[- ]study|prototyping|wireframing|html|css|react|tailwind|attention to detail|collaboration|communication skills)$/i;
 
   const formatPosterCase = (str: string) => {
     const isAllUpper = str === str.toUpperCase() && /[A-Z]/.test(str);
