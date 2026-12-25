@@ -10,6 +10,8 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   Clock,
   Compass,
@@ -280,6 +282,10 @@ export function DashboardView({
       </div>
     );
   }
+
+  const [queuePage, setQueuePage] = useState(1);
+  const [tier1Page, setTier1Page] = useState(1);
+  const QUEUE_PAGE_SIZE = 5;
 
   const today = getTodayIso();
 
@@ -687,9 +693,58 @@ export function DashboardView({
       </div>
   );
 
+  const queueTotalPages = Math.max(1, Math.ceil(followUpsDue.length / QUEUE_PAGE_SIZE));
+  const safeQueuePage = Math.min(queuePage, queueTotalPages);
+  const pagedFollowUps = followUpsDue.slice(
+    (safeQueuePage - 1) * QUEUE_PAGE_SIZE,
+    safeQueuePage * QUEUE_PAGE_SIZE
+  );
+
+  const tier1TotalPages = Math.max(1, Math.ceil(tier1Active.length / QUEUE_PAGE_SIZE));
+  const safeTier1Page = Math.min(tier1Page, tier1TotalPages);
+  const pagedTier1 = tier1Active.slice(
+    (safeTier1Page - 1) * QUEUE_PAGE_SIZE,
+    safeTier1Page * QUEUE_PAGE_SIZE
+  );
+
+  const renderPager = (
+    page: number,
+    totalPages: number,
+    onChange: (p: number) => void
+  ) =>
+    totalPages > 1 ? (
+      <div className="mt-3 flex items-center justify-between border-t border-zinc-800/80 pt-3 text-xs text-zinc-400">
+        <span className="tabular-nums">
+          Page <strong className="text-zinc-200">{page}</strong> of{" "}
+          <strong className="text-zinc-200">{totalPages}</strong>
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => onChange(Math.max(1, page - 1))}
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-300 hover:border-zinc-700 disabled:opacity-40"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+            Prev
+          </button>
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => onChange(Math.min(totalPages, page + 1))}
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-300 hover:border-zinc-700 disabled:opacity-40"
+          >
+            Next
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    ) : null;
+
   const queuesSection = (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+        <section className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+          <div>
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 text-amber-400" />
@@ -713,7 +768,7 @@ export function DashboardView({
             </div>
           ) : (
             <div className="space-y-2.5">
-              {followUpsDue.map((app) => (
+              {pagedFollowUps.map((app) => (
                 <div
                   key={app.id}
                   onClick={() => onSelect(app)}
@@ -748,9 +803,12 @@ export function DashboardView({
               ))}
             </div>
           )}
+          </div>
+          {renderPager(safeQueuePage, queueTotalPages, setQueuePage)}
         </section>
 
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+        <section className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+          <div>
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Target className="h-4 w-4 text-indigo-400" />
@@ -764,7 +822,7 @@ export function DashboardView({
           </div>
 
           <div className="space-y-2.5">
-            {tier1Active.map((app) => (
+            {pagedTier1.map((app) => (
               <div
                 key={app.id}
                 onClick={() => onSelect(app)}
@@ -800,6 +858,8 @@ export function DashboardView({
               </div>
             ))}
           </div>
+          </div>
+          {renderPager(safeTier1Page, tier1TotalPages, setTier1Page)}
         </section>
       </div>
   );
