@@ -268,73 +268,61 @@ export async function parseApplicationText(
   const contactEmail = emailMatch ? emailMatch[0] : "";
 
   let source = inferJobSource(textWithoutImages, applicationUrl);
+  const canInferPlatform =
+    source === "Other" || (source === "Company Site" && !applicationUrl);
   if (
-    source === "Other" &&
+    canInferPlatform &&
     (/\bhiringjet\b/i.test(text) ||
-      (/\btop companies\b/i.test(text) && /\btop agencies\b/i.test(text)))
+      (/\btop companies\b/i.test(text) && /\btop agencies\b/i.test(text)) ||
+      (/\bview company\b/i.test(text) &&
+        /\b(?:notice period|technical skills|soft skills|saveapplied|vacancy)\b/i.test(
+          text
+        )))
   ) {
     source = "HiringJet";
   } else if (
-    source === "Other" &&
+    canInferPlatform &&
     (/prep for this interview|application sent \d+|recruiter last active|keyskills|what may work|must have key skills|other key skills|job details\s*about company|role category|job match score|early applicant|send me jobs like this|as you apply to stay updated/i.test(
       text
     ))
   ) {
     source = "Naukri";
   } else if (
-    source === "Other" &&
+    canInferPlatform &&
     /@arc\.dev|\bthrough arc\b|\bactively recruiting\s*\/\s*\d+\s*applicants\b/i.test(
       text
     )
   ) {
     source = "Arc.dev";
   } else if (
-    source === "Other" &&
+    canInferPlatform &&
     /\bwe work remotely\b|weworkremotely\.com/i.test(text)
   ) {
     source = "WeWorkRemotely";
-  } else if (
-    source === "Other" &&
-    /\bremotive\b/i.test(text)
-  ) {
+  } else if (canInferPlatform && /\bremotive\b/i.test(text)) {
     source = "Remotive";
-  } else if (
-    source === "Other" &&
-    /\bremote\s?ok\b/i.test(text)
-  ) {
+  } else if (canInferPlatform && /\bremote\s?ok\b/i.test(text)) {
     source = "RemoteOK";
   } else if (
-    source === "Other" &&
+    canInferPlatform &&
     /\by combinator\b|\bworkatastartup\b|\bstartup school\b/i.test(text)
   ) {
     source = "Y Combinator";
-  } else if (
-    source === "Other" &&
-    /\bhirist\b/i.test(text)
-  ) {
+  } else if (canInferPlatform && /\bhirist\b/i.test(text)) {
     source = "Hirist";
   } else if (
-    source === "Other" &&
+    canInferPlatform &&
     /\bfoundit\b|\bmonsterindia\b/i.test(text)
   ) {
     source = "Foundit";
-  } else if (
-    source === "Other" &&
-    /\binstahyre\b/i.test(text)
-  ) {
+  } else if (canInferPlatform && /\binstahyre\b/i.test(text)) {
     source = "Instahyre";
-  } else if (
-    source === "Other" &&
-    /\bcutshort\b/i.test(text)
-  ) {
+  } else if (canInferPlatform && /\bcutshort\b/i.test(text)) {
     source = "Cutshort";
-  } else if (
-    source === "Other" &&
-    /\bupwork\b/i.test(text)
-  ) {
+  } else if (canInferPlatform && /\bupwork\b/i.test(text)) {
     source = "Upwork";
   } else if (
-    source === "Other" &&
+    canInferPlatform &&
     (/\b(?:hires remotely in|remote work policy|top \d+% of responders|responds within a day|visa sponsorship)\b/i.test(
       textWithoutImages
     ) ||
@@ -343,7 +331,7 @@ export async function parseApplicationText(
   ) {
     source = "Wellfound";
   } else if (
-    source === "Other" &&
+    canInferPlatform &&
     (/promoted by hirer|easy apply|show match details|retry premium|company logo for|1 connection works here|date posted|\bfollow\b.*(?:\d+h|\d+d|hiring)|send your (?:portfolio|resume)|know someone\?\s*tag them/i.test(
       text
     ) ||
@@ -351,7 +339,7 @@ export async function parseApplicationText(
   ) {
     source = "LinkedIn";
   } else if (
-    source === "Other" &&
+    canInferPlatform &&
     ((/\babout the role\b/i.test(textWithoutImages) &&
       /\bwhat you['’]ll (?:do|bring)\b/i.test(textWithoutImages)) ||
       /\b(shift and schedule|full job description)\b/i.test(textWithoutImages))
