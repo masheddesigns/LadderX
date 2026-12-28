@@ -12,7 +12,6 @@ import {
   History,
   LogOut,
   Mail,
-  Pencil,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -20,7 +19,6 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import pkg from "../../package.json";
 import type {
   DriveRevisionInfo,
   GoogleUserProfile,
@@ -67,9 +65,6 @@ const GITHUB_URL = "https://github.com/masheddesigns/LadderX";
 const BUG_URL = "https://github.com/masheddesigns/LadderX/issues/new";
 const DEVELOPER_WEBSITE_URL = "https://sivek.vercel.app/";
 const SUPPORT_EMAIL = "mashingdesigns@gmail.com";
-const VERSION_KEY = "ladderx_app_version";
-const DEFAULT_VERSION = `v${pkg.version}`;
-
 export function SupportModal({
   counts,
   user,
@@ -96,15 +91,6 @@ export function SupportModal({
   onClose,
 }: SupportModalProps) {
   const [copied, setCopied] = useState(false);
-  const [version, setVersion] = useState<string>(() => {
-    try {
-      return localStorage.getItem(VERSION_KEY) || DEFAULT_VERSION;
-    } catch {
-      return DEFAULT_VERSION;
-    }
-  });
-  const [editingVersion, setEditingVersion] = useState(false);
-  const [versionDraft, setVersionDraft] = useState(version);
   const [revisionsOpen, setRevisionsOpen] = useState(false);
   const [loadingRevisions, setLoadingRevisions] = useState(false);
   const [revisions, setRevisions] = useState<DriveRevisionInfo[]>([]);
@@ -121,22 +107,6 @@ export function SupportModal({
       setRevisions(list);
     } finally {
       setLoadingRevisions(false);
-    }
-  };
-
-  const saveVersion = (next: string) => {
-    const cleaned = next.trim() || DEFAULT_VERSION;
-    setVersion(cleaned);
-    setVersionDraft(cleaned);
-    setEditingVersion(false);
-    try {
-      if (cleaned === DEFAULT_VERSION) {
-        localStorage.removeItem(VERSION_KEY);
-      } else {
-        localStorage.setItem(VERSION_KEY, cleaned);
-      }
-    } catch {
-      // ignore storage errors
     }
   };
 
@@ -187,52 +157,9 @@ export function SupportModal({
                 <h2 className="text-base font-semibold text-zinc-100">
                   About LadderX
                 </h2>
-                {editingVersion ? (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      saveVersion(versionDraft);
-                    }}
-                    className="inline-flex items-center gap-1"
-                  >
-                    <input
-                      autoFocus
-                      value={versionDraft}
-                      onChange={(e) => setVersionDraft(e.target.value)}
-                      placeholder={DEFAULT_VERSION}
-                      className="w-24 rounded-md border border-indigo-500/60 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-100 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="rounded-md bg-indigo-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-indigo-500"
-                    >
-                      Save
-                    </button>
-                    {version !== DEFAULT_VERSION && (
-                      <button
-                        type="button"
-                        onClick={() => saveVersion(DEFAULT_VERSION)}
-                        className="rounded-md border border-zinc-700 p-1 text-zinc-400 hover:text-zinc-200"
-                        title={`Reset to ${DEFAULT_VERSION}`}
-                      >
-                        <RotateCcw className="h-2.5 w-2.5" />
-                      </button>
-                    )}
-                  </form>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVersionDraft(version);
-                      setEditingVersion(true);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-300 hover:border-zinc-700 hover:text-white"
-                    title="Edit version"
-                  >
-                    <span>{version}</span>
-                    <Pencil className="h-2.5 w-2.5 text-zinc-400" />
-                  </button>
-                )}
+                <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-300">
+                  {__APP_VERSION__}
+                </span>
               </div>
               <p className="text-xs text-zinc-400">
                 ATS Resume Builder &amp; Job Application Tracker
