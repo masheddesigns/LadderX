@@ -85,7 +85,7 @@ interface DashboardViewProps {
   onNewApplication: () => void;
   onOpenResumes: () => void;
   onAddSkillToResume?: (resumeId: string, skill: string) => void;
-  onNavigate?: (tab: "resumes" | "table" | "watchlist") => void;
+  onNavigate?: (tab: "resumes" | "table") => void;
   onFilterByStatus?: (status: ApplicationStatus) => void;
   onLoadDemo: () => void;
 }
@@ -251,22 +251,6 @@ export function DashboardView({
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
                 Filter, sort, and update statuses from Saved to Offer.
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate?.("watchlist")}
-            className="flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 text-left transition hover:border-zinc-700"
-          >
-            <Compass className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
-            <div>
-              <div className="text-sm font-semibold text-zinc-100">
-                Target Companies Watchlist
-              </div>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Save direct company career pages and get weekly check reminders.
               </p>
             </div>
           </button>

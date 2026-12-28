@@ -13,7 +13,6 @@ import {
 export type OnboardingDestination =
   | "resumes"
   | "new-app"
-  | "watchlist"
   | "demo"
   | "dashboard";
 
@@ -46,14 +45,6 @@ const PATHS: {
     badge: "Quick Import",
     Icon: PlusCircle,
     accent: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
-  },
-  {
-    id: "watchlist",
-    title: "Save Dream Companies (Targets)",
-    subtitle:
-      "Keep direct career page links in one place with weekly check reminders.",
-    Icon: Building2,
-    accent: "border-amber-500/40 bg-amber-500/10 text-amber-300",
   },
 ];
 

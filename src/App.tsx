@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
-  Building2,
   CheckCircle2,
   Cloud,
   Download,
@@ -45,7 +44,6 @@ import {
 import { mergeCloudAndLocal, pruneTombstones } from "./utils/cloudMerge";
 import { DashboardView } from "./components/DashboardView";
 import { TableView } from "./components/TableView";
-import { WatchlistView } from "./components/WatchlistView";
 import { ResumesView } from "./components/ResumesView";
 import { ProfileView } from "./components/ProfileView";
 import {
@@ -81,7 +79,7 @@ const WATCHLIST_KEY = "ladderx_watchlist_v2";
 const MASTER_PROFILE_KEY = "ladderx_master_profile_v1";
 const TOMBSTONES_KEY = "ladderx_deleted_tombstones_v1";
 
-type Tab = "dashboard" | "table" | "watchlist" | "resumes" | "profile";
+type Tab = "dashboard" | "table" | "resumes" | "profile";
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -1082,35 +1080,6 @@ export default function App() {
     }
   };
 
-  const handleLogFromWatchlist = (company: TargetCompany) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const followUp = new Date(Date.now() + 5 * 86400000)
-      .toISOString()
-      .slice(0, 10);
-    const matchedResume = resumes.find(
-      (r) => r.id === company.preferredResumeId
-    );
-    setIsNewDraft(true);
-    setEditing({
-      id: `app-${Date.now()}`,
-      company: company.name,
-      position: "",
-      status: "Applied",
-      tier: "Tier 1",
-      resumeId: matchedResume?.id ?? company.preferredResumeId,
-      resumeName: matchedResume?.name ?? company.preferredResumeName,
-      portfolioLink: matchedResume?.portfolioUrl ?? "",
-      source: "Company Site",
-      applicationUrl: company.careersUrl,
-      dateApplied: today,
-      followUpDate: followUp,
-      contactPerson: "",
-      contactEmail: "",
-      jdNotes: "",
-      outreachNote: "",
-    });
-  };
-
   const handleOnboardingSelect = (dest: OnboardingDestination) => {
     setOnboardingOpen(false);
     try {
@@ -1124,8 +1093,6 @@ export default function App() {
       setTab("table");
       setIsNewDraft(false);
       setIsCreating(true);
-    } else if (dest === "watchlist") {
-      setTab("watchlist");
     } else if (dest === "demo") {
       handleLoadDemo();
     }
@@ -1425,11 +1392,6 @@ export default function App() {
                 label: "Profile & Gaps",
                 icon: User,
               },
-              {
-                id: "watchlist",
-                label: `Targets (${watchlist.length})`,
-                icon: Building2,
-              },
             ] as const
           ).map(({ id, label, icon: Icon }) => {
             const isActive = tab === id;
@@ -1621,26 +1583,6 @@ export default function App() {
                 autoExpireDays={autoExpireDays}
               />
             )}
-            {tab === "watchlist" && (
-              <WatchlistView
-                companies={watchlist}
-                resumes={resumes}
-                onAdd={(c) => setWatchlist((prev) => [c, ...prev])}
-                onMarkChecked={(id) => {
-                  const today = new Date().toISOString().slice(0, 10);
-                  setWatchlist((prev) =>
-                    prev.map((c) =>
-                      c.id === id ? { ...c, lastChecked: today } : c
-                    )
-                  );
-                }}
-                onDelete={(id) => {
-                  recordDeletedIds([id]);
-                  setWatchlist((prev) => prev.filter((c) => c.id !== id));
-                }}
-                onLogApplication={handleLogFromWatchlist}
-              />
-            )}
           </motion.div>
         </AnimatePresence>
       </main>
@@ -1703,7 +1645,7 @@ export default function App() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-zinc-800 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         {(
           [
@@ -1711,7 +1653,6 @@ export default function App() {
             { id: "table", label: "Apps", Icon: Table2 },
             { id: "resumes", label: "Resumes", Icon: FileText },
             { id: "profile", label: "Profile", Icon: User },
-            { id: "watchlist", label: "Targets", Icon: Building2 },
           ] as const
         ).map(({ id, label, Icon }) => {
           const active = tab === id;

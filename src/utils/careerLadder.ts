@@ -6,7 +6,7 @@ export interface CareerGrowthAction {
   title: string;
   impact: string;
   detail: string;
-  targetTab: "resumes" | "table" | "watchlist";
+  targetTab: "resumes" | "table";
   ctaLabel: string;
 }
 
@@ -294,18 +294,6 @@ export function buildCareerLadderInsight(
         "Use Quick Import (paste text or screenshot) on new applications so Career Ladder can benchmark your skills against real market demand.",
       targetTab: "table",
       ctaLabel: "Add Applications",
-    });
-  }
-
-  if (actions.length < 3) {
-    actions.push({
-      id: "target-watchlist",
-      title: "Track top-paying companies on your Watchlist",
-      impact: "Career Momentum",
-      detail:
-        "Check direct company career pages weekly to apply early before roles saturate on job boards.",
-      targetTab: "watchlist",
-      ctaLabel: "Open Targets",
     });
   }
 
