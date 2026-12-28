@@ -62,10 +62,23 @@ interface ApplicationModalProps {
   onMergeExisting?: (existing: JobApplication, draft: JobApplication) => void;
 }
 
+function getLocalTodayIso(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function addDays(dateStr: string, days: number): string {
-  const d = new Date(dateStr || Date.now());
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const d = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days)
+    : new Date(Date.now() + days * 86400000);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 export function ApplicationModal({
@@ -82,7 +95,7 @@ export function ApplicationModal({
   onSelectExisting,
   onMergeExisting,
 }: ApplicationModalProps) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalTodayIso();
   const defaultResume = resumes[0];
   const [analysis, setAnalysis] = useState<JdAnalysis | null>(null);
   const [copied, setCopied] = useState(false);
@@ -236,7 +249,7 @@ export function ApplicationModal({
         next.location = parsed.location;
         filled.push("Location");
       }
-      if (parsed.dateApplied) {
+      if (!isNew && initial && parsed.dateApplied) {
         next.dateApplied = parsed.dateApplied;
         filled.push("Date");
       }
@@ -391,7 +404,7 @@ export function ApplicationModal({
         portfolioLink: matchedResume?.portfolioUrl ?? form.portfolioLink,
         source: item.fields.source ?? form.source,
         applicationUrl: item.fields.applicationUrl ?? "",
-        dateApplied: item.fields.dateApplied ?? today,
+        dateApplied: today,
         followUpDate: item.fields.followUpDate ?? addDays(today, 5),
         contactPerson: item.fields.contactPerson ?? "",
         contactEmail: item.fields.contactEmail ?? "",
