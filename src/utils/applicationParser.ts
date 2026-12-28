@@ -115,6 +115,32 @@ export function parseApplicationUrl(rawUrl: string): ParsedApplicationFields {
           result.position = titleCaseSlug(segs.slice(0, Math.min(4, segs.length)).join(" "));
         }
       }
+    } else if (host.includes("indeed.com")) {
+      if (parts[0] === "cmp" && parts[1]) {
+        result.company = titleCaseSlug(decodeURIComponent(parts[1]));
+      }
+      let jk =
+        url.searchParams.get("jk") || url.searchParams.get("fromjk") || "";
+      let co = "";
+      const pingback = url.searchParams.get("pingbackUrl");
+      if (pingback) {
+        try {
+          const pbUrl = new URL(pingback);
+          jk = jk || pbUrl.searchParams.get("jk") || "";
+          co = pbUrl.searchParams.get("co") || "";
+        } catch {
+          // ignore malformed pingback
+        }
+      }
+      if (jk) {
+        const viewHost =
+          host === "smartapply.indeed.com"
+            ? co.toUpperCase() === "IN"
+              ? "in.indeed.com"
+              : "www.indeed.com"
+            : host;
+        result.applicationUrl = `https://${viewHost}/viewjob?jk=${jk}`;
+      }
     } else if (
       (host.startsWith("careers.") || host.startsWith("jobs.")) &&
       host.split(".").length >= 3
@@ -915,7 +941,12 @@ export async function parseApplicationText(
       "greenhouse.io",
       "lever.co",
     ]);
-    if (domainMatch && !genericDomains.has(domainMatch)) {
+    const isGenericDomain =
+      genericDomains.has(domainMatch) ||
+      /(?:^|\.)(?:indeed|linkedin|naukri|wellfound|glassdoor|greenhouse|lever|ashbyhq|workable)\./i.test(
+        domainMatch
+      );
+    if (domainMatch && !isGenericDomain) {
       const root = domainMatch.split(".")[0];
       if (root && root.length >= 2) {
         company = titleCaseSlug(root);
@@ -955,7 +986,11 @@ export async function parseApplicationText(
     location,
     dateApplied,
     followUpDate,
-    applicationUrl: aiResult?.applicationUrl || applicationUrl || undefined,
+    applicationUrl:
+      aiResult?.applicationUrl ||
+      urlHints.applicationUrl ||
+      applicationUrl ||
+      undefined,
     contactPerson: aiResult?.contactPerson || contactPerson || undefined,
     contactEmail: aiResult?.contactEmail || contactEmail || undefined,
     salary,
