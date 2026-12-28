@@ -143,7 +143,7 @@ export function buildCareerLadderInsight(
     .map(([role]) => role);
 
   const interviews = applications.filter((a) =>
-    ["Screen", "Portfolio Review", "Final", "Offer"].includes(a.status)
+    ["Replied", "Interview Scheduled", "Offer"].includes(a.status)
   ).length;
   const offers = applications.filter((a) => a.status === "Offer").length;
   const referrals = applications.filter((a) => a.source === "Referral").length;
@@ -496,7 +496,7 @@ export function buildUserProfileSummary(
     const cur = channelMap.get(app.source) ?? { total: 0, hits: 0 };
     cur.total += 1;
     if (
-      ["Screen", "Portfolio Review", "Final", "Offer"].includes(app.status)
+      ["Replied", "Interview Scheduled", "Offer"].includes(app.status)
     ) {
       cur.hits += 1;
     }
@@ -507,7 +507,7 @@ export function buildUserProfileSummary(
   )[0];
 
   const interviews = applications.filter((a) =>
-    ["Screen", "Portfolio Review", "Final", "Offer"].includes(a.status)
+    ["Replied", "Interview Scheduled", "Offer"].includes(a.status)
   ).length;
   const offers = applications.filter((a) => a.status === "Offer").length;
   const outreachCount = applications.filter(

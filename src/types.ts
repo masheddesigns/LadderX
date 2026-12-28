@@ -1,13 +1,33 @@
 export type ApplicationStatus =
-  | "To Apply"
+  | "Saved"
   | "Applied"
-  | "Outreach Sent"
-  | "Screen"
-  | "Portfolio Review"
-  | "Final"
+  | "Replied"
+  | "Interview Scheduled"
   | "Offer"
   | "Rejected"
   | "Ghosted";
+
+export function normalizeApplicationStatus(
+  raw?: string | null
+): ApplicationStatus {
+  const v = (raw || "").trim().toLowerCase();
+  if (!v || v === "to apply" || v === "saved" || v === "queued") return "Saved";
+  if (v === "applied" || v === "outreach sent") return "Applied";
+  if (v === "replied" || v === "received reply") return "Replied";
+  if (
+    v === "interview scheduled" ||
+    v === "screen" ||
+    v === "portfolio review" ||
+    v === "final" ||
+    v.includes("interview")
+  ) {
+    return "Interview Scheduled";
+  }
+  if (v === "offer") return "Offer";
+  if (v === "rejected" || v === "declined") return "Rejected";
+  if (v === "ghosted" || v === "no response") return "Ghosted";
+  return "Applied";
+}
 
 export type ApplicationTier = "Tier 1" | "Tier 2" | "Tier 3";
 
@@ -190,29 +210,24 @@ export interface MasterProfile {
 }
 
 export const STATUS_ORDER: ApplicationStatus[] = [
-  "To Apply",
+  "Saved",
   "Applied",
-  "Outreach Sent",
-  "Screen",
-  "Portfolio Review",
-  "Final",
+  "Replied",
+  "Interview Scheduled",
   "Offer",
   "Rejected",
   "Ghosted",
 ];
 
 export const ACTIVE_STATUSES: ApplicationStatus[] = [
-  "To Apply",
+  "Saved",
   "Applied",
-  "Outreach Sent",
-  "Screen",
-  "Portfolio Review",
-  "Final",
+  "Replied",
+  "Interview Scheduled",
 ];
 
 export const INTERVIEW_STATUSES: ApplicationStatus[] = [
-  "Screen",
-  "Portfolio Review",
-  "Final",
+  "Replied",
+  "Interview Scheduled",
   "Offer",
 ];

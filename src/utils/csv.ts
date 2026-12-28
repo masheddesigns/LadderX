@@ -1,9 +1,10 @@
 import { inferJobSource } from "../data/jobSources";
-import type {
-  ApplicationStatus,
-  ApplicationTier,
-  JobApplication,
-  ResumeDocument,
+import {
+  normalizeApplicationStatus,
+  type ApplicationStatus,
+  type ApplicationTier,
+  type JobApplication,
+  type ResumeDocument,
 } from "../types";
 
 function parseCsvLine(line: string): string[] {
@@ -41,16 +42,7 @@ function normalizeDate(raw: string): string {
 }
 
 function normalizeStatus(raw: string): ApplicationStatus {
-  const v = raw.toLowerCase();
-  if (v.includes("to apply")) return "To Apply";
-  if (v.includes("outreach")) return "Outreach Sent";
-  if (v.includes("screen")) return "Screen";
-  if (v.includes("portfolio")) return "Portfolio Review";
-  if (v.includes("final")) return "Final";
-  if (v.includes("offer")) return "Offer";
-  if (v.includes("reject")) return "Rejected";
-  if (v.includes("ghost")) return "Ghosted";
-  return "Applied";
+  return normalizeApplicationStatus(raw);
 }
 
 function inferSource(rawSource: string, rawUrl: string): JobApplication["source"] {

@@ -28,7 +28,7 @@ interface TableViewProps {
 }
 
 function getStaleDays(app: JobApplication): number {
-  if (app.status !== "Applied" && app.status !== "Outreach Sent") return 0;
+  if (app.status !== "Applied" && app.status !== "Replied") return 0;
   if (!app.dateApplied) return 0;
   const diff = Date.now() - new Date(app.dateApplied).getTime();
   if (Number.isNaN(diff)) return 0;

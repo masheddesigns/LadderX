@@ -365,9 +365,11 @@ export async function parseApplicationText(
     lower.includes("schedule a call") ||
     lower.includes("interview invite") ||
     lower.includes("phone screen") ||
-    lower.includes("next steps")
+    lower.includes("interview scheduled")
   ) {
-    status = "Screen";
+    status = "Interview Scheduled";
+  } else if (lower.includes("next steps") || lower.includes("replied")) {
+    status = "Replied";
   } else if (lower.includes("job offer") || lower.includes("pleased to offer")) {
     status = "Offer";
   } else if (
@@ -1154,7 +1156,7 @@ export async function parseMultipleApplications(
       company,
       position: line,
       source: defaultSource,
-      status: cardApplied ? "Applied" : (single.status ?? "To Apply"),
+      status: cardApplied ? "Applied" : (single.status ?? "Saved"),
       dateApplied: cardDate,
       jdNotes: `${line} at ${company}`,
     });

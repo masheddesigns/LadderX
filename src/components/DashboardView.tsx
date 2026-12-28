@@ -250,7 +250,7 @@ export function DashboardView({
                 Open Applications Tracker
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
-                Filter, sort, and update statuses from To Apply to Offer.
+                Filter, sort, and update statuses from Saved to Offer.
               </p>
             </div>
           </button>
@@ -293,7 +293,7 @@ export function DashboardView({
   const today = getTodayIso();
 
   const totalApplied = applications.filter(
-    (a) => a.status !== "To Apply"
+    (a) => a.status !== "Saved"
   ).length;
   const activePipeline = applications.filter((a) =>
     ACTIVE_STATUSES.includes(a.status)
@@ -307,8 +307,8 @@ export function DashboardView({
   const followUpsDue = applications.filter(
     (a) =>
       (a.status === "Applied" ||
-        a.status === "Outreach Sent" ||
-        a.status === "To Apply") &&
+        a.status === "Replied" ||
+        a.status === "Saved") &&
       a.followUpDate &&
       a.followUpDate <= today
   );
@@ -328,7 +328,7 @@ export function DashboardView({
     const list = applications.filter(
       (a) => (a.resumeName || "Default Resume") === name
     );
-    const sent = list.filter((a) => a.status !== "To Apply").length;
+    const sent = list.filter((a) => a.status !== "Saved").length;
     const hits = list.filter((a) =>
       INTERVIEW_STATUSES.includes(a.status)
     ).length;
@@ -359,7 +359,7 @@ export function DashboardView({
     )
   );
 
-  const submittedApps = applications.filter((a) => a.status !== "To Apply");
+  const submittedApps = applications.filter((a) => a.status !== "Saved");
   const validDates = applications
     .map((a) => a.dateApplied)
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
@@ -634,7 +634,7 @@ export function DashboardView({
           </div>
           <p className="mt-1 text-xs text-zinc-500">
             {totalApplied} submitted ·{" "}
-            {applications.filter((a) => a.status === "To Apply").length} queued
+            {applications.filter((a) => a.status === "Saved").length} saved
           </p>
         </motion.div>
 
@@ -696,40 +696,55 @@ export function DashboardView({
         </motion.div>
       </div>
 
-      {/* Status-wise Stat Cards */}
-      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-9">
-        {STATUS_ORDER.map((st) => {
-          const count = applications.filter((a) => a.status === st).length;
-          const pct =
-            applications.length > 0
-              ? Math.round((count / applications.length) * 100)
-              : 0;
-          const theme = STATUS_THEME[st];
-          return (
-            <button
-              key={st}
-              type="button"
-              onClick={() => onFilterByStatus?.(st)}
-              title={`View ${count} ${st} application${count === 1 ? "" : "s"}`}
-              className={`group flex flex-col justify-between rounded-xl border ${theme.colBorder} border-t-2 ${theme.topBar} bg-zinc-900/60 p-3 text-left transition hover:-translate-y-0.5 hover:bg-zinc-900`}
-            >
-              <div className="flex items-center gap-1.5">
-                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${theme.dot}`} />
-                <span className={`truncate text-[11px] font-medium ${theme.headerText}`}>
-                  {st}
-                </span>
-              </div>
-              <div className="mt-2 flex items-baseline justify-between gap-1">
-                <span className="text-lg font-semibold tabular-nums text-zinc-100">
+      {/* Compact Pipeline Summary Bar */}
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-medium text-zinc-400">
+            Pipeline Breakdown
+          </span>
+          <span className="text-[11px] text-zinc-500 tabular-nums">
+            {applications.length} total applications · click any status to view
+          </span>
+        </div>
+
+        {applications.length > 0 && (
+          <div className="mt-2.5 flex h-1.5 w-full overflow-hidden rounded-full bg-zinc-800/80">
+            {STATUS_ORDER.map((st) => {
+              const count = applications.filter((a) => a.status === st).length;
+              if (count === 0) return null;
+              const widthPct = (count / applications.length) * 100;
+              return (
+                <div
+                  key={st}
+                  style={{ width: `${widthPct}%` }}
+                  className={STATUS_THEME[st].dot}
+                  title={`${st}: ${count}`}
+                />
+              );
+            })}
+          </div>
+        )}
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          {STATUS_ORDER.map((st) => {
+            const count = applications.filter((a) => a.status === st).length;
+            const theme = STATUS_THEME[st];
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => onFilterByStatus?.(st)}
+                className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-1.5 text-xs transition hover:border-zinc-700 hover:bg-zinc-900"
+              >
+                <span className={`h-2 w-2 rounded-full ${theme.dot}`} />
+                <span className="text-zinc-300">{st}</span>
+                <span className="font-semibold tabular-nums text-zinc-100">
                   {count}
                 </span>
-                <span className="text-[10px] tabular-nums text-zinc-500">
-                  {pct}%
-                </span>
-              </div>
-            </button>
-          );
-        })}
+              </button>
+            );
+          })}
+        </div>
       </div>
       </div>
   );
@@ -834,10 +849,10 @@ export function DashboardView({
                     }}
                     className="shrink-0 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
                   >
-                    {app.status === "To Apply"
+                    {app.status === "Saved"
                       ? "Mark Applied"
                       : app.status === "Applied"
-                        ? "Mark Outreach"
+                        ? "Mark Replied"
                         : "Snooze +5d"}
                   </button>
                 </div>

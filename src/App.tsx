@@ -21,6 +21,7 @@ import {
   DEMO_WATCHLIST,
 } from "./data/seed";
 import {
+  normalizeApplicationStatus,
   type ApplicationStatus,
   type JobApplication,
   type MasterProfile,
@@ -97,7 +98,10 @@ function loadJson<T>(key: string, fallback: T): T {
 
 export default function App() {
   const [applications, setApplications] = useState<JobApplication[]>(() =>
-    loadJson(APPS_KEY, [])
+    loadJson<JobApplication[]>(APPS_KEY, []).map((app) => ({
+      ...app,
+      status: normalizeApplicationStatus(app.status),
+    }))
   );
   const [resumes, setResumes] = useState<ResumeDocument[]>(() =>
     loadJson(RESUMES_KEY, [])
@@ -325,7 +329,7 @@ export default function App() {
         id: `app-${Date.now()}`,
         company: parsed.company ?? "",
         position: parsed.position ?? "",
-        status: parsed.status ?? "To Apply",
+        status: parsed.status ?? "Saved",
         tier: "Tier 1",
         resumeId: defaultRes?.id ?? "",
         resumeName: defaultRes?.name ?? "Default Resume",
@@ -421,7 +425,12 @@ export default function App() {
   ) => {
     skipNextAutoSync.current = true;
     skipNextTimestampUpdate.current = true;
-    setApplications(cloudApps);
+    setApplications(
+      cloudApps.map((app) => ({
+        ...app,
+        status: normalizeApplicationStatus(app.status),
+      }))
+    );
     setResumes(cloudResumes);
     setWatchlist(cloudWatchlist);
     if (cloudTombstones) {
@@ -978,22 +987,31 @@ export default function App() {
     if (autoExpireDays <= 0) return;
     const cutoffMs = autoExpireDays * 86400000;
     const now = Date.now();
+    const today = new Date().toISOString().slice(0, 10);
     setApplications((prev) => {
-      const kept = prev.filter((app) => {
-        if (app.status !== "Ghosted") return true;
-        const refDate = app.ghostedAt || app.dateApplied;
-        if (!refDate) return true;
-        const ageMs = now - new Date(refDate).getTime();
-        return Number.isNaN(ageMs) || ageMs < cutoffMs;
+      let ghostedCount = 0;
+      const next = prev.map((app) => {
+        if (app.status !== "Applied" || !app.dateApplied) return app;
+        const ageMs = now - new Date(app.dateApplied).getTime();
+        if (Number.isNaN(ageMs) || ageMs < cutoffMs) return app;
+        ghostedCount += 1;
+        return {
+          ...app,
+          status: "Ghosted" as const,
+          ghostedAt: app.ghostedAt || today,
+          statusHistory: [
+            ...(app.statusHistory ?? []),
+            { status: "Ghosted" as const, date: today },
+          ],
+        };
       });
-      const expiredCount = prev.length - kept.length;
-      if (expiredCount > 0) {
+      if (ghostedCount > 0) {
         notifyStatusUpdate(
-          `Expired ${expiredCount} ghosted`,
+          `Marked ${ghostedCount} ghosted`,
           `>${autoExpireDays}d`
         );
       }
-      return expiredCount > 0 ? kept : prev;
+      return ghostedCount > 0 ? next : prev;
     });
   }, [autoExpireDays]);
 
@@ -1052,11 +1070,11 @@ export default function App() {
     const nextFollowUp = new Date(Date.now() + 5 * 86400000)
       .toISOString()
       .slice(0, 10);
-    if (app.status === "To Apply") {
+    if (app.status === "Saved") {
       handleUpdate(app.id, { status: "Applied", followUpDate: nextFollowUp });
     } else if (app.status === "Applied") {
       handleUpdate(app.id, {
-        status: "Outreach Sent",
+        status: "Replied",
         followUpDate: nextFollowUp,
       });
     } else {
@@ -1825,7 +1843,7 @@ export default function App() {
             onMergeExisting={(existing, draft) => {
               const today = new Date().toISOString().slice(0, 10);
               const nextStatus =
-                draft.status !== "To Apply" ? draft.status : existing.status;
+                draft.status !== "Saved" ? draft.status : existing.status;
               const nextHistory =
                 nextStatus !== existing.status
                   ? [

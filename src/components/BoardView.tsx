@@ -18,13 +18,13 @@ interface BoardViewProps {
 type BoardSort = "newest" | "fit" | "tier" | "company";
 
 const BOARD_COLUMNS: ApplicationStatus[] = [
-  "To Apply",
+  "Saved",
   "Applied",
-  "Outreach Sent",
-  "Screen",
-  "Portfolio Review",
-  "Final",
+  "Replied",
+  "Interview Scheduled",
   "Offer",
+  "Rejected",
+  "Ghosted",
 ];
 
 export function BoardView({

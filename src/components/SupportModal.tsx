@@ -480,7 +480,7 @@ export function SupportModal({
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-2.5 text-[11px]">
             <span className="text-zinc-400">
-              Auto-expire Ghosted apps
+              Auto-mark Applied as Ghosted
             </span>
             <select
               value={autoExpireDays}
