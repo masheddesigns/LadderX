@@ -30,6 +30,7 @@ import {
   INTERVIEW_STATUSES,
   STATUS_ORDER,
   type ApplicationSource,
+  type ApplicationStatus,
   type JobApplication,
   type ResumeDocument,
 } from "../types";
@@ -85,6 +86,7 @@ interface DashboardViewProps {
   onOpenResumes: () => void;
   onAddSkillToResume?: (resumeId: string, skill: string) => void;
   onNavigate?: (tab: "resumes" | "table" | "watchlist") => void;
+  onFilterByStatus?: (status: ApplicationStatus) => void;
   onLoadDemo: () => void;
 }
 
@@ -107,6 +109,7 @@ export function DashboardView({
   onOpenResumes,
   onAddSkillToResume,
   onNavigate,
+  onFilterByStatus,
   onLoadDemo,
 }: DashboardViewProps) {
   const [targetRole, setTargetRole] = useState<string>(() => {
@@ -613,6 +616,7 @@ export function DashboardView({
   );
 
   const kpisSection = (
+      <div className="space-y-3">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
@@ -690,6 +694,43 @@ export function DashboardView({
             {interviews.length} screens / reviews / finals
           </p>
         </motion.div>
+      </div>
+
+      {/* Status-wise Stat Cards */}
+      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-9">
+        {STATUS_ORDER.map((st) => {
+          const count = applications.filter((a) => a.status === st).length;
+          const pct =
+            applications.length > 0
+              ? Math.round((count / applications.length) * 100)
+              : 0;
+          const theme = STATUS_THEME[st];
+          return (
+            <button
+              key={st}
+              type="button"
+              onClick={() => onFilterByStatus?.(st)}
+              title={`View ${count} ${st} application${count === 1 ? "" : "s"}`}
+              className={`group flex flex-col justify-between rounded-xl border ${theme.colBorder} border-t-2 ${theme.topBar} bg-zinc-900/60 p-3 text-left transition hover:-translate-y-0.5 hover:bg-zinc-900`}
+            >
+              <div className="flex items-center gap-1.5">
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${theme.dot}`} />
+                <span className={`truncate text-[11px] font-medium ${theme.headerText}`}>
+                  {st}
+                </span>
+              </div>
+              <div className="mt-2 flex items-baseline justify-between gap-1">
+                <span className="text-lg font-semibold tabular-nums text-zinc-100">
+                  {count}
+                </span>
+                <span className="text-[10px] tabular-nums text-zinc-500">
+                  {pct}%
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
       </div>
   );
 

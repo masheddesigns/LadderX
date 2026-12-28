@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowUpDown, ArrowUpRight, Ghost, MapPin, Search, Trash2 } from "lucide-react";
 import {
   STATUS_ORDER,
@@ -24,6 +24,7 @@ interface TableViewProps {
   onBulkUpdate?: (ids: string[], patch: Partial<JobApplication>) => void;
   onBulkDelete?: (ids: string[]) => void;
   onScanLocations?: () => void;
+  initialStatusFilter?: "ALL" | ApplicationStatus;
 }
 
 function getStaleDays(app: JobApplication): number {
@@ -42,13 +43,17 @@ export function TableView({
   onBulkUpdate,
   onBulkDelete,
   onScanLocations,
+  initialStatusFilter,
 }: TableViewProps) {
   const [query, setQuery] = useState("");
   const [tierFilter, setTierFilter] = useState<"ALL" | ApplicationTier>("ALL");
   const [resumeFilter, setResumeFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | ApplicationStatus>(
-    "ALL"
+    initialStatusFilter ?? "ALL"
   );
+  useEffect(() => {
+    if (initialStatusFilter) setStatusFilter(initialStatusFilter);
+  }, [initialStatusFilter]);
   const [workModeFilter, setWorkModeFilter] = useState<"ALL" | WorkMode>("ALL");
   const [sortBy, setSortBy] = useState<
     | "date_desc"

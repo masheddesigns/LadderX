@@ -20,11 +20,12 @@ import {
   DEMO_RESUMES,
   DEMO_WATCHLIST,
 } from "./data/seed";
-import type {
-  JobApplication,
-  MasterProfile,
-  ResumeDocument,
-  TargetCompany,
+import {
+  type ApplicationStatus,
+  type JobApplication,
+  type MasterProfile,
+  type ResumeDocument,
+  type TargetCompany,
 } from "./types";
 import { exportApplicationsCsv, importApplicationsCsv } from "./utils/csv";
 import {
@@ -124,6 +125,9 @@ export default function App() {
   });
 
   const [tab, setTab] = useState<Tab>("dashboard");
+  const [tableStatusFilter, setTableStatusFilter] = useState<
+    "ALL" | ApplicationStatus
+  >("ALL");
   const [editing, setEditing] = useState<JobApplication | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isNewDraft, setIsNewDraft] = useState(false);
@@ -1489,7 +1493,14 @@ export default function App() {
                     updatedAt: new Date().toISOString().slice(0, 10),
                   });
                 }}
-                onNavigate={(t) => setTab(t)}
+                onNavigate={(t) => {
+                  if (t === "table") setTableStatusFilter("ALL");
+                  setTab(t);
+                }}
+                onFilterByStatus={(st) => {
+                  setTableStatusFilter(st);
+                  setTab("table");
+                }}
                 onLoadDemo={handleLoadDemo}
               />
             )}
@@ -1588,6 +1599,7 @@ export default function App() {
                 onBulkUpdate={handleBulkUpdate}
                 onBulkDelete={handleBulkDelete}
                 onScanLocations={() => handleScanLocations(false)}
+                initialStatusFilter={tableStatusFilter}
               />
             )}
             {tab === "watchlist" && (
