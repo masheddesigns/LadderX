@@ -262,6 +262,15 @@ export async function parseApplicationText(
       : `https://${rawFoundUrl}`
     : "";
 
+  if (!/linkedin\.com\/jobs\/view\//i.test(applicationUrl)) {
+    const jobPostingIdMatch = textWithoutImages.match(
+      /(?:jobPostingId(?:%7E%3A|~:|[:=])|fsd_jobPosting(?:%3A|:))(\d{7,12})/i
+    );
+    if (jobPostingIdMatch) {
+      applicationUrl = `https://www.linkedin.com/jobs/view/${jobPostingIdMatch[1]}/`;
+    }
+  }
+
   const emailMatch = textWithoutImages.match(
     /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
   );
@@ -425,7 +434,12 @@ export async function parseApplicationText(
   const linkedInAuthor = text.match(
     /^([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){1,2})[ \t]*(?:[·•©®\-–|]+[ \t]*Follow|[ \t]+Follow)\b/m
   );
-  if (
+  const hiringTeamMatch = textWithoutImages.match(
+    /meet the hiring team\s*\n+\s*([A-Z][A-Za-z.'-]+(?:[ \t]+[A-Z][A-Za-z.'-]+){1,3})(?=\s*(?:[•·|]|1st|2nd|3rd|job poster|\n|$))/i
+  );
+  if (hiringTeamMatch) {
+    contactPerson = hiringTeamMatch[1].trim();
+  } else if (
     linkedInAuthor &&
     !/^(?:save\s*apply|apply|save|share)$/i.test(linkedInAuthor[1].trim())
   ) {
@@ -453,34 +467,28 @@ export async function parseApplicationText(
     }
   }
 
+  let fallbackLookingPosition = "";
   const isLookingMatch = text.match(
     /\b([A-Z][A-Za-z0-9&.'-]{1,35}(?:[ \t]+[A-Z][A-Za-z0-9&.'-]{1,20}){0,3})[ \t]+(?:is|are)[ \t]+(?:looking|hiring|recruiting|searching|seeking)[ \t]+(?:for[ \t]+)?(?:a|an)?[ \t]*(?:hands[- ]on[ \t]+|ai[- ]native[,\s]+|forward[- ]deployed[,\s]+)*([A-Z][A-Za-z0-9/ &+-]{2,50}?)(?=[ \t]+(?:who|that|with|to|for|in|at|based)\b|[.,!\n]|$)/
   );
   if (isLookingMatch) {
     const candComp = isLookingMatch[1].trim();
     const candPos = isLookingMatch[2].trim();
-    if (!company && !/^(who|this|our team|we|someone)$/i.test(candComp)) {
+    const isRealCompany = !/^(who|this|our team|we|someone)$/i.test(candComp);
+    if (!company && isRealCompany) {
       company = candComp;
     }
     if (!position && candPos.length >= 3) {
-      position = candPos;
-    }
-  }
-
-  if (!position) {
-    const similarAlertMatch = text.match(
-      /set alert for similar jobs\s*\n\s*([^\n,]{3,65})/i
-    );
-    if (similarAlertMatch) {
-      const alertTitle = similarAlertMatch[1].trim();
-      if (!/^(off|on)$/i.test(alertTitle)) {
-        position = alertTitle;
+      if (isRealCompany) {
+        position = candPos;
+      } else {
+        fallbackLookingPosition = candPos;
       }
     }
   }
 
   const UI_NOISE_RE =
-    /^(top companies\b|top agencies\b|search jobs here\b|view company\b|technical skills\b|soft skills\b|preference\b|work mode\b|notice period\b|similar jobs\b|hey folks!?|hi folks!?|hello folks!?|know someone\?|tag them below|send your (?:portfolio|resume)|your journey at\b|follow .+ as you apply|early applicant\b|.* logo\b|company logo for\b|promoted by hirer\b|d by hirer\b|no response insights\b|take the next step in your job search\b|get ai-powered advice\b|reactivate premium\b|practice an interview\b|application status\b|application submitted\b|go to company site\b|set alert for similar jobs\b|job search faster with premium\b|access company insights\b|enjoy 24\/7 support\b|.*millions of other members use premium\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|about the company\b|the role\b|engagement\b|what you['’]ll drive\b|the ideal candidate\b|what you need\b|nice to have\b|what success looks like\b|to apply\b|we['’]re here to help you\b|savefast apply\b|fast apply\b|freelance job\b|actively hiring\b|actively recruiting\b|top \d+% of responders\b|responds within\b|no experience required\b|\|?(?:remote|full time|part time|no experience required)\b|contractual\s*\/\s*temporary\b|contractual\b|temporary\b|permanent\b|freelance\b|in[- ]person\b|roles?\s*&\s*responsibilities\b|skills?\s*&\s*competencies\b|experience\s*&\s*qualification\b|experience\s*&\s*key\s*skills\b|key\s*responsibilities\b|product\s+thinking\s*&\s*ownership\b|ai-native\s+design\s*&\s*execution\b|user\s+research\s*&\s*data\s+proficiency\b|design\s+systems?\s*&\s*execution\b|qualifications?\b|requirements?\b|responsibilities\b|benefits\b|perks\b|how to apply\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s*[:\-]?\s*(?:a|\d+)\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|off\b|now\b|\d{1,2}:\d{2}$)/i;
+    /^(top companies\b|top agencies\b|search jobs here\b|view company\b|technical skills\b|soft skills\b|preference\b|work mode\b|notice period\b|similar jobs\b|people you can reach out to\b|meet the hiring team\b|job poster\b|hey folks!?|hi folks!?|hello folks!?|know someone\?|tag them below|send your (?:portfolio|resume)|your journey at\b|follow .+ as you apply|early applicant\b|.* logo\b|company logo for\b|promoted by hirer\b|d by hirer\b|no response insights\b|take the next step in your job search\b|get ai-powered advice\b|reactivate premium\b|practice an interview\b|application status\b|application submitted\b|go to company site\b|set alert for similar jobs\b|job search faster with premium\b|access company insights\b|enjoy 24\/7 support\b|.*millions of other members use premium\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|about the company\b|the role\b|engagement\b|what you['’]ll drive\b|the ideal candidate\b|what you need\b|nice to have\b|what success looks like\b|to apply\b|we['’]re here to help you\b|savefast apply\b|fast apply\b|freelance job\b|actively hiring\b|actively recruiting\b|top \d+% of responders\b|responds within\b|no experience required\b|\|?(?:remote|full time|part time|no experience required)\b|contractual\s*\/\s*temporary\b|contractual\b|temporary\b|permanent\b|freelance\b|in[- ]person\b|roles?\s*&\s*responsibilities\b|skills?\s*&\s*competencies\b|experience\s*&\s*qualification\b|experience\s*&\s*key\s*skills\b|key\s*responsibilities\b|product\s+thinking\s*&\s*ownership\b|ai-native\s+design\s*&\s*execution\b|user\s+research\s*&\s*data\s+proficiency\b|design\s+systems?\s*&\s*execution\b|qualifications?\b|requirements?\b|responsibilities\b|benefits\b|perks\b|how to apply\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s*[:\-]?\s*(?:a|\d+)\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|off\b|now\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills|location|timezone|hourly rate|min\.?\s*experience|hours per week|duration|required skills)$/i;
@@ -869,6 +877,22 @@ export async function parseApplicationText(
         /relevant experience in\s+([A-Z][A-Za-z0-9/ &+-]{2,45}?)(?:\.|,|\n|$)/i
       );
       if (expRole) position = expRole[1].trim();
+    }
+  }
+
+  if (!position && fallbackLookingPosition) {
+    position = fallbackLookingPosition;
+  }
+
+  if (!position) {
+    const similarAlertMatch = text.match(
+      /set alert for similar jobs\s*\n\s*([^\n,]{3,65})/i
+    );
+    if (similarAlertMatch) {
+      const alertTitle = similarAlertMatch[1].trim();
+      if (!/^(off|on)$/i.test(alertTitle)) {
+        position = alertTitle;
+      }
     }
   }
 
