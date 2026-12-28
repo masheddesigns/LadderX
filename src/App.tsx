@@ -247,9 +247,9 @@ export default function App() {
       const raw = localStorage.getItem("ladderx_auto_expire_ghosted");
       if (raw === "0") return 0;
       const n = Number(raw);
-      return Number.isFinite(n) && n > 0 ? n : 45;
+      return Number.isFinite(n) && n > 0 ? n : 21;
     } catch {
-      return 45;
+      return 21;
     }
   });
   const [statusToast, setStatusToast] = useState<{
@@ -1618,6 +1618,7 @@ export default function App() {
                 onBulkDelete={handleBulkDelete}
                 onScanLocations={() => handleScanLocations(false)}
                 initialStatusFilter={tableStatusFilter}
+                autoExpireDays={autoExpireDays}
               />
             )}
             {tab === "watchlist" && (

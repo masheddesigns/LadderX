@@ -88,7 +88,7 @@ export function SupportModal({
   onImportBackup,
   onExportBackup,
   onClearAll,
-  autoExpireDays = 45,
+  autoExpireDays = 21,
   onChangeAutoExpireDays,
   onOpenOnboarding,
   onOpenPrivacy,
@@ -489,8 +489,9 @@ export function SupportModal({
               }
               className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-200 focus:border-indigo-500 focus:outline-none"
             >
+              <option value={14}>After 14 days</option>
+              <option value={21}>After 21 days (Recommended)</option>
               <option value={30}>After 30 days</option>
-              <option value={45}>After 45 days (Recommended)</option>
               <option value={60}>After 60 days</option>
               <option value={0}>Never (Keep all)</option>
             </select>

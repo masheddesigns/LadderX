@@ -25,6 +25,7 @@ interface TableViewProps {
   onBulkDelete?: (ids: string[]) => void;
   onScanLocations?: () => void;
   initialStatusFilter?: "ALL" | ApplicationStatus;
+  autoExpireDays?: number;
 }
 
 function getStaleDays(app: JobApplication): number {
@@ -44,6 +45,7 @@ export function TableView({
   onBulkDelete,
   onScanLocations,
   initialStatusFilter,
+  autoExpireDays = 21,
 }: TableViewProps) {
   const [query, setQuery] = useState("");
   const [tierFilter, setTierFilter] = useState<"ALL" | ApplicationTier>("ALL");
@@ -222,6 +224,35 @@ export function TableView({
             <option value="followup_asc">Follow-Up Soonest</option>
           </select>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-500/20 bg-purple-500/5 px-3.5 py-2 text-xs text-zinc-300">
+        <div className="flex items-center gap-2">
+          <Ghost className="h-3.5 w-3.5 shrink-0 text-purple-400" />
+          {autoExpireDays > 0 ? (
+            <span>
+              <span className="font-medium text-purple-200">Auto-Ghosted:</span>{" "}
+              <span className="text-zinc-400">
+                <strong className="font-medium text-zinc-200">Applied</strong>{" "}
+                applications with no reply after{" "}
+                <strong className="font-medium text-zinc-200">
+                  {autoExpireDays} days
+                </strong>{" "}
+                are automatically marked{" "}
+                <strong className="font-medium text-purple-200">Ghosted</strong>
+                .
+              </span>
+            </span>
+          ) : (
+            <span className="text-zinc-400">
+              <span className="font-medium text-zinc-200">Auto-Ghosted:</span>{" "}
+              Disabled (keeping all Applied jobs).
+            </span>
+          )}
+        </div>
+        <span className="text-[11px] text-zinc-500">
+          {filtered.length} of {applications.length} shown
+        </span>
       </div>
 
       {/* Mobile Card List */}
