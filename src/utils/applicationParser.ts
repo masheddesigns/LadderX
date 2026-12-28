@@ -332,10 +332,12 @@ export async function parseApplicationText(
     source = "Wellfound";
   } else if (
     canInferPlatform &&
-    (/promoted by hirer|easy apply|show match details|retry premium|company logo for|1 connection works here|date posted|\bfollow\b.*(?:\d+h|\d+d|hiring)|send your (?:portfolio|resume)|know someone\?\s*tag them/i.test(
+    (/promoted by hirer|no response insights available|easy apply|show match details|retry premium|reactivate premium|practice an interview|set alert for similar jobs|job search faster with premium|company logo for|1 connection works here|date posted|\bfollow\b.*(?:\d+h|\d+d|hiring)|send your (?:portfolio|resume)|know someone\?\s*tag them/i.test(
       text
     ) ||
-      /\b\d+\s+applicants\b/i.test(text))
+      /\b\d+\s+applicants\b/i.test(text) ||
+      (/\bapplication status\b/i.test(text) &&
+        /\bapplication submitted\b/i.test(text)))
   ) {
     source = "LinkedIn";
   } else if (
@@ -436,8 +438,23 @@ export async function parseApplicationText(
     contactPerson = contactLine[1].trim();
   }
 
+  const linkedInSafetyUrlMatch = textWithoutImages.match(
+    /linkedin\.com\/safety\/go\/\?[^)\s]*\burl=([^&\s)>\]"']+)/i
+  );
+  if (!company && linkedInSafetyUrlMatch) {
+    try {
+      const decodedTarget = decodeURIComponent(linkedInSafetyUrlMatch[1]);
+      const targetHints = parseApplicationUrl(decodedTarget);
+      if (targetHints.company) {
+        company = targetHints.company;
+      }
+    } catch {
+      // ignore malformed redirect URL
+    }
+  }
+
   const isLookingMatch = text.match(
-    /\b([A-Z][A-Za-z0-9&.'-]{1,35}(?:[ \t]+[A-Z][A-Za-z0-9&.'-]{1,20}){0,3})[ \t]+is[ \t]+(?:looking|hiring|recruiting|searching|seeking)[ \t]+(?:for[ \t]+)?(?:a|an)?[ \t]*(?:hands[- ]on[ \t]+)?([A-Z][A-Za-z0-9/ &+-]{2,50}?)(?=[ \t]+(?:who|that|with|to|for|in|at|based)\b|[.,!\n]|$)/
+    /\b([A-Z][A-Za-z0-9&.'-]{1,35}(?:[ \t]+[A-Z][A-Za-z0-9&.'-]{1,20}){0,3})[ \t]+(?:is|are)[ \t]+(?:looking|hiring|recruiting|searching|seeking)[ \t]+(?:for[ \t]+)?(?:a|an)?[ \t]*(?:hands[- ]on[ \t]+|ai[- ]native[,\s]+|forward[- ]deployed[,\s]+)*([A-Z][A-Za-z0-9/ &+-]{2,50}?)(?=[ \t]+(?:who|that|with|to|for|in|at|based)\b|[.,!\n]|$)/
   );
   if (isLookingMatch) {
     const candComp = isLookingMatch[1].trim();
@@ -450,8 +467,20 @@ export async function parseApplicationText(
     }
   }
 
+  if (!position) {
+    const similarAlertMatch = text.match(
+      /set alert for similar jobs\s*\n\s*([^\n,]{3,65})/i
+    );
+    if (similarAlertMatch) {
+      const alertTitle = similarAlertMatch[1].trim();
+      if (!/^(off|on)$/i.test(alertTitle)) {
+        position = alertTitle;
+      }
+    }
+  }
+
   const UI_NOISE_RE =
-    /^(top companies\b|top agencies\b|search jobs here\b|view company\b|technical skills\b|soft skills\b|preference\b|work mode\b|notice period\b|similar jobs\b|hey folks!?|hi folks!?|hello folks!?|know someone\?|tag them below|send your (?:portfolio|resume)|your journey at\b|follow .+ as you apply|early applicant\b|.* logo\b|company logo for\b|promoted by hirer\b|no response insights\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|about the company\b|the role\b|engagement\b|what you['’]ll drive\b|the ideal candidate\b|what you need\b|nice to have\b|what success looks like\b|to apply\b|we['’]re here to help you\b|savefast apply\b|fast apply\b|freelance job\b|actively hiring\b|actively recruiting\b|top \d+% of responders\b|responds within\b|no experience required\b|\|?(?:remote|full time|part time|no experience required)\b|contractual\s*\/\s*temporary\b|contractual\b|temporary\b|permanent\b|freelance\b|in[- ]person\b|roles?\s*&\s*responsibilities\b|skills?\s*&\s*competencies\b|experience\s*&\s*qualification\b|qualifications?\b|requirements?\b|responsibilities\b|benefits\b|perks\b|how to apply\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s*[:\-]?\s*(?:a|\d+)\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|\d{1,2}:\d{2}$)/i;
+    /^(top companies\b|top agencies\b|search jobs here\b|view company\b|technical skills\b|soft skills\b|preference\b|work mode\b|notice period\b|similar jobs\b|hey folks!?|hi folks!?|hello folks!?|know someone\?|tag them below|send your (?:portfolio|resume)|your journey at\b|follow .+ as you apply|early applicant\b|.* logo\b|company logo for\b|promoted by hirer\b|d by hirer\b|no response insights\b|take the next step in your job search\b|get ai-powered advice\b|reactivate premium\b|practice an interview\b|application status\b|application submitted\b|go to company site\b|set alert for similar jobs\b|job search faster with premium\b|access company insights\b|enjoy 24\/7 support\b|.*millions of other members use premium\b|show match details\b|is this information helpful|get personalized tips\b|find jobs where you|retry premium\b|your profile and resume match\b|about the job\b|about the role\b|about us\b|about company\b|about the company\b|the role\b|engagement\b|what you['’]ll drive\b|the ideal candidate\b|what you need\b|nice to have\b|what success looks like\b|to apply\b|we['’]re here to help you\b|savefast apply\b|fast apply\b|freelance job\b|actively hiring\b|actively recruiting\b|top \d+% of responders\b|responds within\b|no experience required\b|\|?(?:remote|full time|part time|no experience required)\b|contractual\s*\/\s*temporary\b|contractual\b|temporary\b|permanent\b|freelance\b|in[- ]person\b|roles?\s*&\s*responsibilities\b|skills?\s*&\s*competencies\b|experience\s*&\s*qualification\b|experience\s*&\s*key\s*skills\b|key\s*responsibilities\b|product\s+thinking\s*&\s*ownership\b|ai-native\s+design\s*&\s*execution\b|user\s+research\s*&\s*data\s+proficiency\b|design\s+systems?\s*&\s*execution\b|qualifications?\b|requirements?\b|responsibilities\b|benefits\b|perks\b|how to apply\b|ready to interview\b|avatar for\b|home\b|profile\b|jobs\b|applied\b|messages\b|applications\b|ongoing\b|archived\b|job applications\s*\|\s*wellfound\b|application(?:\s*job description.*)?\b|company info\b|no equity\b|hires remotely\b|remote work policy\b|company location\b|job type\b|visa sponsorship\b|relocation\b|hiring contact\b|employee\b|see our work\b|loved by teams at\b|job details(?:\s*about company)?\b|job description\b|full job description\b|pay information not provided\b|apply with indeed\b|job highlights\b|job match score\b|must have key skills\b|other key skills\b|key skills\b|keyskills\b|what you['’]ll do\b|what you['’]ll bring\b|what we['’]re looking for\b|what we offer\b|who you are\b|must-have\b|good to have\b|deprioritize\b|shift and schedule\b|work location\b|role category\b|employment type\b|industry type\b|department\b|role\b|education\b|ug\s*:|pg\s*:|not disclosed\b|\d+\s+vacanc(?:y|ies)\b|\d+\s*-\s*\d+\s*years?\b|(?:applied|posted)\s*[:\-]?\s*(?:a|\d+)\s+(?:second|minute|hour|day|week|month)s?\s+ago\b|pending(?:less than|\s+\d+|\s+a\s+minute).*\bago\b|employees'?\s+choice\b|awarded by ambitionbox\b|ambition\s*box(?:\s+image)?\b|winner of abeca\b|headquarters\b|learn more\b|\(\d+\s*reviews?\)|disclaimer\b|send me jobs like this\b|apply(?:\s+now|\s+on\s+company\s+site)?\b|save\b|saveapply\b|share\b|easy apply\b|full-time\b|part-time\b|contract\b|internship\b|remote\b|hybrid\b|on-site\b|\d+\+?\s+applicants\b|jobs based on your|describe the job|claim \d+ free|how promoted jobs|past \d+ hours|under \d+ applicants|in my network|viewed\b|actively reviewing|be an early applicant|all bookmarks|messaging\b|we(?:'re| are)\b|hir\b|ing\b|hiring\b|off\b|now\b|\d{1,2}:\d{2}$)/i;
 
   const METADATA_LABEL_RE =
     /^(industry type|department|role|role category|employment type|education|must have key skills|other key skills|location|timezone|hourly rate|min\.?\s*experience|hours per week|duration|required skills)$/i;
@@ -577,6 +606,10 @@ export async function parseApplicationText(
         !l.startsWith("-") &&
         !/^(?:https?:\/\/|www\.)/i.test(l) &&
         !UI_NOISE_RE.test(l) &&
+        !/^[.…\s]*more$/i.test(l) &&
+        !/&\s*(?:ownership|execution|proficiency|responsibilities|competencies|qualifications?|key\s*skills)\b/i.test(
+          l
+        ) &&
         !isOcrGarbage(l) &&
         !/·\s*\d+\s*(?:minutes?|hours?|days?|weeks?|months?)\s+ago/i.test(l) &&
         !/\bover \d+ applicants\b/i.test(l) &&
