@@ -354,6 +354,13 @@ export async function parseApplicationText(
     source = "Instahyre";
   } else if (canInferPlatform && /\bcutshort\b/i.test(text)) {
     source = "Cutshort";
+  } else if (
+    canInferPlatform &&
+    /\bcontra\.com\b|\b(?:hire|apply) on contra\b|\bpowered by contra\b/i.test(
+      text
+    )
+  ) {
+    source = "Contra";
   } else if (canInferPlatform && /\bupwork\b/i.test(text)) {
     source = "Upwork";
   } else if (

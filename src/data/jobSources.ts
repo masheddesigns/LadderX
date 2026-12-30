@@ -27,6 +27,7 @@ export const JOB_SOURCE_GROUPS: JobSourceGroup[] = [
       { value: "RemoteOK", keywords: ["remoteok.com", "remoteok", "remote ok"] },
       { value: "Upwork", keywords: ["upwork.com", "upwork"] },
       { value: "Fiverr", keywords: ["fiverr.com", "fiverr"] },
+      { value: "Contra", keywords: ["contra.com", "contra"] },
     ],
   },
   {
@@ -35,7 +36,7 @@ export const JOB_SOURCE_GROUPS: JobSourceGroup[] = [
       { value: "Naukri", keywords: ["naukri.com", "naukri"] },
       { value: "Foundit", keywords: ["foundit", "monsterindia"] },
       { value: "Instahyre", keywords: ["instahyre"] },
-      { value: "Cutshort", keywords: ["cutshort"] },
+      { value: "Cutshort", keywords: ["cutshort.io", "cutshort"] },
       { value: "Hirist", keywords: ["hirist"] },
       { value: "Shine", keywords: ["shine.com", "shine"] },
       { value: "Apna", keywords: ["apna.co", "apna"] },

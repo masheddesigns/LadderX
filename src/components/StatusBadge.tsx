@@ -157,6 +157,7 @@ const SOURCE_STYLE_MAP: Record<string, string> = {
   hiringjet: "border-sky-500/35 bg-sky-500/15 text-sky-300",
   instahyre: "border-indigo-500/35 bg-indigo-500/15 text-indigo-300",
   cutshort: "border-pink-500/35 bg-pink-500/15 text-pink-300",
+  contra: "border-violet-500/35 bg-violet-500/15 text-violet-300",
 };
 
 export function SourceBadge({ source }: { source: ApplicationSource | string }) {
