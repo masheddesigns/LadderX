@@ -316,24 +316,36 @@ export function DashboardView({
     const hits = list.filter((a) =>
       INTERVIEW_STATUSES.includes(a.status)
     ).length;
+    const rejected = list.filter((a) => a.status === "Rejected").length;
     return {
       name,
       total: list.length,
       hits,
+      rejected,
       rate: sent > 0 ? Math.round((hits / sent) * 100) : 0,
+      rejRate: sent > 0 ? Math.round((rejected / sent) * 100) : 0,
     };
   });
 
-  const sourceMap = new Map<string, { total: number; hits: number }>();
+  const sourceMap = new Map<
+    string,
+    { total: number; hits: number; rejected: number }
+  >();
   for (const app of applications) {
     const src = (app.source || "").trim() || "Other";
-    const entry = sourceMap.get(src) ?? { total: 0, hits: 0 };
+    const entry = sourceMap.get(src) ?? { total: 0, hits: 0, rejected: 0 };
     entry.total += 1;
     if (INTERVIEW_STATUSES.includes(app.status)) entry.hits += 1;
+    if (app.status === "Rejected") entry.rejected += 1;
     sourceMap.set(src, entry);
   }
   const sourceStats = Array.from(sourceMap.entries())
-    .map(([source, { total, hits }]) => ({ source, total, hits }))
+    .map(([source, { total, hits, rejected }]) => ({
+      source,
+      total,
+      hits,
+      rejected,
+    }))
     .sort((a, b) => b.total - a.total);
 
   const maxStageCount = Math.max(
@@ -911,7 +923,7 @@ export function DashboardView({
             Resume Performance
           </h2>
           <p className="mt-0.5 text-xs text-zinc-500">
-            Compare interview rate across your resume variants
+            Compare interview &amp; rejection rates across your resume variants
           </p>
 
           <div className="mt-4 space-y-4">
@@ -923,15 +935,31 @@ export function DashboardView({
                   </span>
                   <span className="shrink-0 text-zinc-400">
                     {item.total} total · {item.hits} hits ({item.rate}%)
+                    {item.rejected > 0 && (
+                      <span className="text-rose-400">
+                        {" "}
+                        · {item.rejected} rej ({item.rejRate}%)
+                      </span>
+                    )}
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-800">
                   <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: `${item.rate}%` }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className="h-full rounded-full bg-indigo-500"
+                    className="h-full bg-indigo-500"
                   />
+                  {item.rejRate > 0 && (
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{
+                        width: `${Math.min(100 - item.rate, item.rejRate)}%`,
+                      }}
+                      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                      className="h-full bg-rose-500/75"
+                    />
+                  )}
                 </div>
               </div>
             ))}
@@ -943,7 +971,7 @@ export function DashboardView({
             By Channel / Source
           </h2>
           <p className="mt-0.5 text-xs text-zinc-500">
-            Where your applications & callbacks come from
+            Where your applications, callbacks &amp; rejections come from
           </p>
 
           <div className="mt-4 space-y-3">
@@ -953,8 +981,13 @@ export function DashboardView({
                 className="flex items-center justify-between rounded-lg bg-zinc-950/60 px-3 py-2 text-xs"
               >
                 <SourceBadge source={s.source} />
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <span className="text-zinc-400">{s.total} apps</span>
+                  {s.rejected > 0 && (
+                    <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-rose-300">
+                      {s.rejected} rej
+                    </span>
+                  )}
                   <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300">
                     {s.hits} hits
                   </span>
